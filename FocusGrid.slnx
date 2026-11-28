@@ -1,0 +1,5 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/FocusGrid.Core/FocusGrid.Core.csproj" />
+  </Folder>
+</Solution>
