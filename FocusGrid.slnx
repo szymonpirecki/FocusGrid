@@ -3,4 +3,7 @@
     <Project Path="src/FocusGrid.Core/FocusGrid.Core.csproj" />
     <Project Path="src/FocusGrid.Web/FocusGrid.Web.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/FocusGrid.Core.Tests/FocusGrid.Core.Tests.csproj" />
+  </Folder>
 </Solution>
