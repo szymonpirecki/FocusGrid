@@ -22,6 +22,7 @@ class BoardGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = FocusGridPalette.of(context);
     final spacing = board.side >= 6 ? 7.0 : 10.0;
 
     final grid = GridView.builder(
@@ -43,6 +44,7 @@ class BoardGrid extends StatelessWidget {
           boardSide: board.side,
           isFound: isFound,
           isWrong: isWrong,
+          isLocked: isLocked,
           onTap: () => onCellTap(value),
         );
       },
@@ -57,13 +59,15 @@ class BoardGrid extends StatelessWidget {
           // Subtle central fixation dot supporting peripheral-vision training.
           if (!isLocked)
             IgnorePointer(
-              child: Center(
-                child: Container(
-                  width: 7,
-                  height: 7,
-                  decoration: BoxDecoration(
-                    color: PaperZenColors.accent.withAlpha(115),
-                    shape: BoxShape.circle,
+              child: ExcludeSemantics(
+                child: Center(
+                  child: Container(
+                    width: 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      color: palette.accent.withAlpha(115),
+                      shape: BoxShape.circle,
+                    ),
                   ),
                 ),
               ),
@@ -79,6 +83,7 @@ class _BoardCell extends StatefulWidget {
   final int boardSide;
   final bool isFound;
   final bool isWrong;
+  final bool isLocked;
   final VoidCallback onTap;
 
   const _BoardCell({
@@ -86,6 +91,7 @@ class _BoardCell extends StatefulWidget {
     required this.boardSide,
     required this.isFound,
     required this.isWrong,
+    required this.isLocked,
     required this.onTap,
   });
 
@@ -98,67 +104,89 @@ class _BoardCellState extends State<_BoardCell> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = FocusGridPalette.of(context);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+
     final backgroundColor = switch ((widget.isWrong, widget.isFound)) {
-      (true, _) => const Color(0xFFFCE8E6),
-      (false, true) => PaperZenColors.cardFound,
-      (false, false) => PaperZenColors.card,
+      (true, _) => palette.errorSoft,
+      (false, true) => palette.cardFound,
+      (false, false) => palette.card,
     };
 
     final textColor = switch ((widget.isWrong, widget.isFound)) {
-      (true, _) => PaperZenColors.error,
-      (false, true) => PaperZenColors.inkFaded,
-      (false, false) => PaperZenColors.ink,
+      (true, _) => palette.error,
+      (false, true) => palette.inkFaded,
+      (false, false) => palette.ink,
     };
 
     final borderColor = switch ((widget.isWrong, widget.isFound)) {
-      (true, _) => PaperZenColors.error,
-      (false, true) => PaperZenColors.borderSubtle,
-      (false, false) => PaperZenColors.border,
+      (true, _) => palette.error,
+      (false, true) => palette.borderSubtle,
+      (false, false) => palette.border,
     };
 
     final radius = widget.boardSide >= 6 ? 10.0 : 14.0;
+    final borderRadius = BorderRadius.circular(radius);
 
-    return GestureDetector(
-      onTapDown: (_) => setState(() => _pressed = true),
-      onTapUp: (_) => setState(() => _pressed = false),
-      onTapCancel: () => setState(() => _pressed = false),
-      onTap: widget.onTap,
+    return Semantics(
+      button: true,
+      enabled: !widget.isLocked,
+      label: widget.isFound
+          ? 'Liczba ${widget.value}, znaleziona'
+          : 'Liczba ${widget.value}',
       child: AnimatedScale(
-        scale: _pressed ? 0.94 : 1.0,
-        duration: const Duration(milliseconds: 90),
+        scale: _pressed && !reduceMotion ? 0.94 : 1.0,
+        duration: reduceMotion
+            ? Duration.zero
+            : const Duration(milliseconds: 90),
         curve: Curves.easeOut,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
+          duration: reduceMotion
+              ? Duration.zero
+              : const Duration(milliseconds: 180),
           curve: Curves.easeOut,
           decoration: BoxDecoration(
             color: backgroundColor,
-            borderRadius: BorderRadius.circular(radius),
+            borderRadius: borderRadius,
             border: Border.all(
               color: borderColor,
               width: widget.isWrong ? 1.8 : 1,
             ),
             boxShadow: widget.isFound || _pressed
                 ? const []
-                : const [
+                : [
                     BoxShadow(
-                      color: PaperZenColors.shadow,
+                      color: palette.shadow,
                       blurRadius: 8,
-                      offset: Offset(0, 3),
+                      offset: const Offset(0, 3),
                     ),
                   ],
           ),
-          alignment: Alignment.center,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Padding(
-              padding: const EdgeInsets.all(6),
-              child: Text(
-                '${widget.value}',
-                style: TextStyle(
-                  fontSize: _fontSizeForSide(widget.boardSide),
-                  fontWeight: FontWeight.w700,
-                  color: textColor,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: borderRadius,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTapDown: (_) => setState(() => _pressed = true),
+              onTapUp: (_) => setState(() => _pressed = false),
+              onTapCancel: () => setState(() => _pressed = false),
+              onTap: widget.onTap,
+              borderRadius: borderRadius,
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Padding(
+                    padding: const EdgeInsets.all(6),
+                    child: Text(
+                      '${widget.value}',
+                      style: TextStyle(
+                        fontSize: _fontSizeForSide(widget.boardSide),
+                        fontWeight: FontWeight.w700,
+                        color: textColor,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),

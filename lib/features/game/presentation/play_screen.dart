@@ -134,14 +134,20 @@ class _PlayScreenState extends State<PlayScreen> {
     );
     if (!mounted) return;
 
+    final palette = FocusGridPalette.of(context);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+
     final nextSide = await showGeneralDialog<int>(
       context: context,
       barrierDismissible: false,
-      barrierColor: const Color(0x661C1917),
-      transitionDuration: const Duration(milliseconds: 220),
+      barrierColor: palette.barrier,
+      transitionDuration: reduceMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 220),
       pageBuilder: (context, _, _) =>
           _GameResultDialog(result: result, recordOutcome: recordOutcome),
       transitionBuilder: (context, animation, _, child) {
+        if (reduceMotion) return child;
         final curved = CurvedAnimation(
           parent: animation,
           curve: Curves.easeOutCubic,
@@ -168,6 +174,7 @@ class _PlayScreenState extends State<PlayScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = FocusGridPalette.of(context);
     final expected = _session.expectedNumber;
     final isLocked = _session.isLocked;
 
@@ -230,7 +237,12 @@ class _PlayScreenState extends State<PlayScreen> {
             child: screen,
           ),
         ),
-        if (isLocked) ColoredBox(color: PaperZenColors.error.withAlpha(48)),
+        if (isLocked)
+          Semantics(
+            liveRegion: true,
+            label: 'Błąd, plansza zablokowana na 1 sekundę',
+            child: ColoredBox(color: palette.error.withAlpha(48)),
+          ),
       ],
     );
   }
@@ -247,17 +259,19 @@ class _GameHud extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = FocusGridPalette.of(context);
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
       decoration: BoxDecoration(
-        color: PaperZenColors.card,
+        color: palette.card,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: PaperZenColors.border),
-        boxShadow: const [
+        border: Border.all(color: palette.border),
+        boxShadow: [
           BoxShadow(
-            color: PaperZenColors.shadow,
+            color: palette.shadow,
             blurRadius: 10,
-            offset: Offset(0, 3),
+            offset: const Offset(0, 3),
           ),
         ],
       ),
@@ -271,10 +285,10 @@ class _GameHud extends StatelessWidget {
                 highlight: true,
               ),
             ),
-            const VerticalDivider(
+            VerticalDivider(
               width: 24,
               thickness: 1,
-              color: PaperZenColors.borderSubtle,
+              color: palette.borderSubtle,
             ),
             Expanded(
               child: ValueListenableBuilder<Duration>(
@@ -305,6 +319,7 @@ class _HudItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = FocusGridPalette.of(context);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -314,7 +329,7 @@ class _HudItem extends StatelessWidget {
           style: theme.textTheme.labelSmall?.copyWith(
             letterSpacing: 1.0,
             fontWeight: FontWeight.w600,
-            color: PaperZenColors.inkMuted,
+            color: palette.inkMuted,
           ),
         ),
         const SizedBox(height: 4),
@@ -322,7 +337,7 @@ class _HudItem extends StatelessWidget {
           value,
           style: theme.textTheme.headlineSmall?.copyWith(
             fontWeight: FontWeight.w800,
-            color: highlight ? PaperZenColors.accent : PaperZenColors.ink,
+            color: highlight ? palette.accent : palette.ink,
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
@@ -340,17 +355,18 @@ class _GameResultDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = FocusGridPalette.of(context);
     final otherSides = Board.standardSides
         .where((side) => side != result.boardSide)
         .take(3)
         .toList();
 
     return Dialog(
-      backgroundColor: PaperZenColors.card,
+      backgroundColor: palette.card,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(24),
-        side: const BorderSide(color: PaperZenColors.border),
+        side: BorderSide(color: palette.border),
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 360),
@@ -366,7 +382,7 @@ class _GameResultDialog extends StatelessWidget {
                 style: theme.textTheme.displayMedium?.copyWith(
                   fontWeight: FontWeight.w800,
                   letterSpacing: -1.0,
-                  color: PaperZenColors.ink,
+                  color: palette.ink,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
@@ -424,6 +440,7 @@ class _RecordStatusBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = FocusGridPalette.of(context);
 
     if (outcome.isNewRecord) {
       final label = outcome.isFirstRecord
@@ -434,25 +451,21 @@ class _RecordStatusBanner extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
           decoration: BoxDecoration(
-            color: PaperZenColors.goldSoft,
+            color: palette.goldSoft,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: const Color(0xFFEBD3A7)),
+            border: Border.all(color: palette.goldBorder),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
-                Icons.emoji_events_rounded,
-                size: 16,
-                color: PaperZenColors.gold,
-              ),
+              Icon(Icons.emoji_events_rounded, size: 16, color: palette.gold),
               const SizedBox(width: 6),
               Flexible(
                 child: Text(
                   label,
                   textAlign: TextAlign.center,
                   style: theme.textTheme.labelLarge?.copyWith(
-                    color: PaperZenColors.ink,
+                    color: palette.ink,
                     fontWeight: FontWeight.w700,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
@@ -473,7 +486,7 @@ class _RecordStatusBanner extends StatelessWidget {
       text,
       textAlign: TextAlign.center,
       style: theme.textTheme.bodyMedium?.copyWith(
-        color: PaperZenColors.inkMuted,
+        color: palette.inkMuted,
         fontFeatures: const [FontFeature.tabularFigures()],
       ),
     );

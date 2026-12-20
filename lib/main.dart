@@ -22,6 +22,8 @@ class FocusGridApp extends StatelessWidget {
       title: 'FocusGrid',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
+      themeMode: ThemeMode.system,
       home: HomeScreen(bestTimesRepository: repository),
     );
   }

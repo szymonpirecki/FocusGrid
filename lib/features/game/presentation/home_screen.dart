@@ -63,6 +63,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = FocusGridPalette.of(context);
     final bestTime = _selectedBestTime;
 
     return Scaffold(
@@ -92,7 +93,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             style: theme.textTheme.headlineLarge?.copyWith(
                               fontWeight: FontWeight.w800,
                               letterSpacing: -0.6,
-                              color: PaperZenColors.ink,
+                              color: palette.ink,
                             ),
                           ),
                           const SizedBox(height: 8),
@@ -102,7 +103,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodyMedium?.copyWith(
                               height: 1.45,
-                              color: PaperZenColors.inkMuted,
+                              color: palette.inkMuted,
                             ),
                           ),
                           const SizedBox(height: 36),
@@ -112,7 +113,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             style: theme.textTheme.labelSmall?.copyWith(
                               letterSpacing: 1.4,
                               fontWeight: FontWeight.w700,
-                              color: PaperZenColors.inkMuted,
+                              color: palette.inkMuted,
                             ),
                           ),
                           const SizedBox(height: 12),
@@ -145,11 +146,11 @@ class _HomeScreenState extends State<HomeScreen> {
                           DecoratedBox(
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(16),
-                              boxShadow: const [
+                              boxShadow: [
                                 BoxShadow(
-                                  color: Color(0x221F5E4B),
+                                  color: palette.accentShadow,
                                   blurRadius: 14,
-                                  offset: Offset(0, 6),
+                                  offset: const Offset(0, 6),
                                 ),
                               ],
                             ),
@@ -189,38 +190,40 @@ class _FocusGridMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 68,
-      height: 68,
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: PaperZenColors.card,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: PaperZenColors.border),
-        boxShadow: const [
-          BoxShadow(
-            color: PaperZenColors.shadow,
-            blurRadius: 12,
-            offset: Offset(0, 4),
-          ),
-        ],
-      ),
-      child: GridView.count(
-        crossAxisCount: 3,
-        mainAxisSpacing: 4,
-        crossAxisSpacing: 4,
-        physics: const NeverScrollableScrollPhysics(),
-        children: [
-          for (var i = 0; i < 9; i++)
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: i == 4
-                    ? PaperZenColors.accent
-                    : PaperZenColors.cardFound,
-                borderRadius: BorderRadius.circular(4),
-              ),
+    final palette = FocusGridPalette.of(context);
+
+    return ExcludeSemantics(
+      child: Container(
+        width: 68,
+        height: 68,
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: palette.card,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: palette.border),
+          boxShadow: [
+            BoxShadow(
+              color: palette.shadow,
+              blurRadius: 12,
+              offset: const Offset(0, 4),
             ),
-        ],
+          ],
+        ),
+        child: GridView.count(
+          crossAxisCount: 3,
+          mainAxisSpacing: 4,
+          crossAxisSpacing: 4,
+          physics: const NeverScrollableScrollPhysics(),
+          children: [
+            for (var i = 0; i < 9; i++)
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: i == 4 ? palette.accent : palette.cardFound,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -240,43 +243,53 @@ class _SizeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = FocusGridPalette.of(context);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final borderRadius = BorderRadius.circular(14);
 
-    return GestureDetector(
-      onTap: onTap,
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: 'Plansza $side na $side',
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
+        duration: reduceMotion
+            ? Duration.zero
+            : const Duration(milliseconds: 160),
         curve: Curves.easeOut,
-        padding: const EdgeInsets.symmetric(vertical: 14),
         decoration: BoxDecoration(
-          color: selected ? PaperZenColors.accentSoft : PaperZenColors.card,
-          borderRadius: BorderRadius.circular(14),
+          color: selected ? palette.accentSoft : palette.card,
+          borderRadius: borderRadius,
           border: Border.all(
-            color: selected ? PaperZenColors.accent : PaperZenColors.border,
+            color: selected ? palette.accent : palette.border,
             width: selected ? 1.8 : 1,
           ),
-          boxShadow: selected
-              ? const [
-                  BoxShadow(
-                    color: Color(0x161F5E4B),
-                    blurRadius: 10,
-                    offset: Offset(0, 4),
-                  ),
-                ]
-              : const [
-                  BoxShadow(
-                    color: PaperZenColors.shadow,
-                    blurRadius: 6,
-                    offset: Offset(0, 2),
-                  ),
-                ],
+          boxShadow: [
+            BoxShadow(
+              color: selected ? palette.accentShadow : palette.shadow,
+              blurRadius: selected ? 10 : 6,
+              offset: Offset(0, selected ? 4 : 2),
+            ),
+          ],
         ),
-        child: Text(
-          '$side×$side',
-          textAlign: TextAlign.center,
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-            color: selected ? PaperZenColors.accent : PaperZenColors.ink,
-            fontFeatures: const [FontFeature.tabularFigures()],
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: borderRadius,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: borderRadius,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              child: Text(
+                '$side×$side',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                  color: selected ? palette.accent : palette.ink,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -293,18 +306,17 @@ class _BestTimeBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = FocusGridPalette.of(context);
     final hasRecord = bestTime != null;
 
     return Center(
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: hasRecord ? PaperZenColors.goldSoft : PaperZenColors.card,
+          color: hasRecord ? palette.goldSoft : palette.card,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: hasRecord
-                ? const Color(0xFFEBD3A7)
-                : PaperZenColors.borderSubtle,
+            color: hasRecord ? palette.goldBorder : palette.borderSubtle,
           ),
         ),
         child: Row(
@@ -315,7 +327,7 @@ class _BestTimeBadge extends StatelessWidget {
                   ? Icons.emoji_events_rounded
                   : Icons.emoji_events_outlined,
               size: 16,
-              color: hasRecord ? PaperZenColors.gold : PaperZenColors.inkMuted,
+              color: hasRecord ? palette.gold : palette.inkMuted,
             ),
             const SizedBox(width: 6),
             Flexible(
@@ -325,9 +337,7 @@ class _BestTimeBadge extends StatelessWidget {
                     : 'Brak rekordu dla $boardSide×$boardSide',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.labelMedium?.copyWith(
-                  color: hasRecord
-                      ? PaperZenColors.ink
-                      : PaperZenColors.inkMuted,
+                  color: hasRecord ? palette.ink : palette.inkMuted,
                   fontWeight: hasRecord ? FontWeight.w600 : FontWeight.w500,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
