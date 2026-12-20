@@ -12,8 +12,6 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  static const List<int> _availableSides = [3, 4, 5, 6];
-
   int _selectedSide = Board.defaultSide;
 
   void _startGame() {
@@ -73,7 +71,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: 12),
                   SegmentedButton<int>(
                     segments: [
-                      for (final side in _availableSides)
+                      for (final side in Board.standardSides)
                         ButtonSegment<int>(
                           value: side,
                           label: Text('$side×$side'),

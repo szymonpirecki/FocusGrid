@@ -5,6 +5,7 @@ final class Board {
   static const int defaultSide = 5;
   static const int minSide = 2;
   static const int maxSide = 9;
+  static const List<int> standardSides = [3, 4, 5, 6];
 
   final int side;
   final List<int> _values;

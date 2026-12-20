@@ -48,6 +48,17 @@ void main() {
     expect(find.byType(AlertDialog), findsOneWidget);
     expect(find.text('00:04.3'), findsWidgets);
     expect(find.text('Plansza 2×2'), findsOneWidget);
-    expect(find.text('Zagraj ponownie'), findsOneWidget);
+    expect(find.text('Zagraj ponownie (2×2)'), findsOneWidget);
+    expect(find.text('3×3'), findsOneWidget);
+    expect(find.text('4×4'), findsOneWidget);
+    expect(find.text('5×5'), findsOneWidget);
+
+    // Tapping another board size starts a new game on that size immediately.
+    await tester.tap(find.text('3×3'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('3×3'), findsOneWidget);
+    expect(find.text('9'), findsOneWidget);
   });
 }

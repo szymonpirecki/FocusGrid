@@ -28,6 +28,7 @@ class PlayScreen extends StatefulWidget {
 }
 
 class _PlayScreenState extends State<PlayScreen> {
+  late int _currentBoardSide;
   late GameSession _session;
   Timer? _ticker;
   Timer? _lockoutTimer;
@@ -36,6 +37,7 @@ class _PlayScreenState extends State<PlayScreen> {
   @override
   void initState() {
     super.initState();
+    _currentBoardSide = widget.boardSide;
     _startNewSession(board: widget.initialBoard);
   }
 
@@ -46,12 +48,16 @@ class _PlayScreenState extends State<PlayScreen> {
     super.dispose();
   }
 
-  void _startNewSession({Board? board}) {
+  void _startNewSession({Board? board, int? side}) {
     _ticker?.cancel();
     _lockoutTimer?.cancel();
 
+    if (side != null) {
+      _currentBoardSide = side;
+    }
+
     _session = GameSession(
-      board: board ?? Board(side: widget.boardSide),
+      board: board ?? Board(side: _currentBoardSide),
       clock: widget.clock,
     );
     _wrongNumber = null;
@@ -107,16 +113,16 @@ class _PlayScreenState extends State<PlayScreen> {
   }
 
   Future<void> _showResultDialog(GameResult result) async {
-    final playAgain = await showDialog<bool>(
+    final nextSide = await showDialog<int>(
       context: context,
       barrierDismissible: false,
       builder: (context) => _GameResultDialog(result: result),
     );
 
     if (!mounted) return;
-    if (playAgain == true) {
+    if (nextSide != null) {
       setState(() {
-        _startNewSession();
+        _startNewSession(side: nextSide);
       });
     } else {
       Navigator.of(context).pop();
@@ -258,14 +264,20 @@ class _GameResultDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final otherSides = Board.standardSides
+        .where((side) => side != result.boardSide)
+        .take(3)
+        .toList();
 
     return AlertDialog(
-      contentPadding: const EdgeInsets.fromLTRB(24, 28, 24, 16),
+      contentPadding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
       content: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
             formatElapsed(result.elapsed),
+            textAlign: TextAlign.center,
             style: theme.textTheme.displaySmall?.copyWith(
               fontWeight: FontWeight.w800,
               color: colorScheme.primary,
@@ -273,38 +285,52 @@ class _GameResultDialog extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 14),
-            decoration: BoxDecoration(
-              color: colorScheme.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: colorScheme.outlineVariant),
-            ),
-            child: Text(
-              'Plansza ${result.boardSide}×${result.boardSide}',
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: colorScheme.onSurfaceVariant,
+          Center(
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 14),
+              decoration: BoxDecoration(
+                color: colorScheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: colorScheme.outlineVariant),
+              ),
+              child: Text(
+                'Plansza ${result.boardSide}×${result.boardSide}',
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
           ),
-        ],
-      ),
-      actionsAlignment: MainAxisAlignment.spaceBetween,
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Zmień rozmiar'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          child: Text(
-            'Zagraj ponownie',
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: colorScheme.onPrimary,
+          const SizedBox(height: 24),
+          FilledButton.icon(
+            onPressed: () => Navigator.of(context).pop(result.boardSide),
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+            ),
+            icon: const Icon(Icons.replay_rounded),
+            label: Text(
+              'Zagraj ponownie (${result.boardSide}×${result.boardSide})',
             ),
           ),
-        ),
-      ],
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              for (var i = 0; i < otherSides.length; i++) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.of(context).pop(otherSides[i]),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                    child: Text('${otherSides[i]}×${otherSides[i]}'),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
