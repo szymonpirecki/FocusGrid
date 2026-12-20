@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -151,10 +152,12 @@ class _PlayScreenState extends State<PlayScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final expected = _session.expectedNumber;
     final isLocked = _session.isLocked;
 
-    return Scaffold(
+    final screen = Scaffold(
       appBar: AppBar(
         title: Text('${_session.board.side}×${_session.board.side}'),
         actions: [
@@ -200,6 +203,34 @@ class _PlayScreenState extends State<PlayScreen> {
           ),
         ),
       ),
+    );
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        IgnorePointer(
+          ignoring: isLocked,
+          child: ImageFiltered(
+            enabled: isLocked,
+            imageFilter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+            child: screen,
+          ),
+        ),
+        if (isLocked)
+          ColoredBox(
+            color: colorScheme.error.withAlpha(36),
+            child: Center(
+              child: Text(
+                'Błąd',
+                style: theme.textTheme.displayLarge?.copyWith(
+                  color: colorScheme.error,
+                  fontWeight: FontWeight.w900,
+                  decoration: TextDecoration.none,
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
