@@ -9,6 +9,6 @@ enum TapResult {
   /// Tapped the final number, completing the game.
   finished,
 
-  /// Tapped after the game was already finished.
+  /// Tapped while the board is locked after a mistake or after game completion.
   ignored,
 }

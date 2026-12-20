@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -14,13 +15,15 @@ import 'widgets/board_grid.dart';
 class PlayScreen extends StatefulWidget {
   final int boardSide;
   final Board? initialBoard;
-  final Clock clock;
+  final ElapsedClock? elapsedClock;
+  final Clock wallClock;
 
   const PlayScreen({
     super.key,
     required this.boardSide,
     this.initialBoard,
-    this.clock = DateTime.now,
+    this.elapsedClock,
+    this.wallClock = DateTime.now,
   });
 
   @override
@@ -30,6 +33,9 @@ class PlayScreen extends StatefulWidget {
 class _PlayScreenState extends State<PlayScreen> {
   late int _currentBoardSide;
   late GameSession _session;
+  final ValueNotifier<Duration> _elapsedNotifier = ValueNotifier<Duration>(
+    Duration.zero,
+  );
   Timer? _ticker;
   Timer? _lockoutTimer;
   int? _wrongNumber;
@@ -37,7 +43,7 @@ class _PlayScreenState extends State<PlayScreen> {
   @override
   void initState() {
     super.initState();
-    _currentBoardSide = widget.boardSide;
+    _currentBoardSide = widget.initialBoard?.side ?? widget.boardSide;
     _startNewSession(board: widget.initialBoard);
   }
 
@@ -45,6 +51,7 @@ class _PlayScreenState extends State<PlayScreen> {
   void dispose() {
     _ticker?.cancel();
     _lockoutTimer?.cancel();
+    _elapsedNotifier.dispose();
     super.dispose();
   }
 
@@ -58,16 +65,18 @@ class _PlayScreenState extends State<PlayScreen> {
 
     _session = GameSession(
       board: board ?? Board(side: _currentBoardSide),
-      clock: widget.clock,
+      elapsedClock: widget.elapsedClock,
+      wallClock: widget.wallClock,
     );
     _wrongNumber = null;
+    _elapsedNotifier.value = _session.elapsed;
 
     _ticker = Timer.periodic(const Duration(milliseconds: 50), (_) {
       if (!mounted || _session.isFinished) {
         _ticker?.cancel();
         return;
       }
-      setState(() {});
+      _elapsedNotifier.value = _session.elapsed;
     });
   }
 
@@ -86,6 +95,7 @@ class _PlayScreenState extends State<PlayScreen> {
       case TapResult.finished:
         _ticker?.cancel();
         _lockoutTimer?.cancel();
+        _elapsedNotifier.value = _session.elapsed;
         unawaited(HapticFeedback.mediumImpact());
         setState(() {
           _wrongNumber = null;
@@ -157,7 +167,10 @@ class _PlayScreenState extends State<PlayScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               child: Column(
                 children: [
-                  _GameHud(expectedNumber: expected, elapsed: _session.elapsed),
+                  _GameHud(
+                    expectedNumber: expected,
+                    elapsedListenable: _elapsedNotifier,
+                  ),
                   const SizedBox(height: 20),
                   Expanded(
                     child: Center(
@@ -183,9 +196,12 @@ class _PlayScreenState extends State<PlayScreen> {
 
 class _GameHud extends StatelessWidget {
   final int? expectedNumber;
-  final Duration elapsed;
+  final ValueListenable<Duration> elapsedListenable;
 
-  const _GameHud({required this.expectedNumber, required this.elapsed});
+  const _GameHud({
+    required this.expectedNumber,
+    required this.elapsedListenable,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -208,7 +224,12 @@ class _GameHud extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: _HudItem(label: 'Czas', value: formatElapsed(elapsed)),
+            child: ValueListenableBuilder<Duration>(
+              valueListenable: elapsedListenable,
+              builder: (context, elapsed, _) {
+                return _HudItem(label: 'Czas', value: formatElapsed(elapsed));
+              },
+            ),
           ),
         ],
       ),
@@ -270,7 +291,7 @@ class _GameResultDialog extends StatelessWidget {
         .toList();
 
     return AlertDialog(
-      contentPadding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+      contentPadding: const EdgeInsets.fromLTRB(24, 28, 24, 16),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -311,6 +332,11 @@ class _GameResultDialog extends StatelessWidget {
                 ),
               ],
             ],
+          ),
+          const SizedBox(height: 8),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Menu główne'),
           ),
         ],
       ),

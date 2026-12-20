@@ -21,7 +21,7 @@ final class Board {
   int get size => side * side;
 
   /// Unmodifiable list of board values in row-major order.
-  List<int> get values => List.unmodifiable(_values);
+  List<int> get values => _values;
 
   int valueAt(int row, int col) {
     RangeError.checkValueInInterval(row, 0, side - 1, 'row');

@@ -3,41 +3,64 @@ import 'game_result.dart';
 import 'tap_result.dart';
 
 typedef Clock = DateTime Function();
+typedef ElapsedClock = Duration Function();
 
 /// Manages the state and rules of a single Schulte table playthrough.
 ///
-/// The timer starts immediately when the session is created (classic rules).
-/// Each wrong tap locks the board for [lockoutDuration] while the timer
-/// continues running.
+/// The timer starts immediately when the session is created (classic rules)
+/// using a monotonic clock. Each wrong tap locks the board for
+/// [lockoutDuration] while the timer continues running.
 final class GameSession {
   static const Duration defaultLockoutDuration = Duration(seconds: 1);
 
   final Board board;
   final Duration lockoutDuration;
-  final Clock _clock;
-  final DateTime _startedAt;
+  final ElapsedClock _elapsedClock;
+  final Clock _wallClock;
+  final Duration _startedElapsed;
 
   int _expectedNumber = 1;
-  DateTime? _lockedUntil;
-  DateTime? _finishedAt;
+  Duration? _lockedUntilElapsed;
+  Duration? _finishedElapsed;
   GameResult? _result;
 
   GameSession({
     required this.board,
-    Clock clock = DateTime.now,
+    ElapsedClock? elapsedClock,
+    Clock? wallClock,
     this.lockoutDuration = defaultLockoutDuration,
-  }) : _clock = clock,
-       _startedAt = clock();
+  }) : _elapsedClock = elapsedClock ?? _createMonotonicClock(),
+       _wallClock = wallClock ?? DateTime.now,
+       _startedElapsed = Duration.zero {
+    if (elapsedClock != null) {
+      // Allow custom elapsed clocks to start at any baseline offset.
+      _baselineOffset = elapsedClock();
+    }
+  }
+
+  Duration _baselineOffset = Duration.zero;
+
+  static ElapsedClock _createMonotonicClock() {
+    final stopwatch = Stopwatch()..start();
+    return () => stopwatch.elapsed;
+  }
+
+  Duration _currentElapsed() {
+    final raw = _elapsedClock() - _baselineOffset - _startedElapsed;
+    return raw.isNegative ? Duration.zero : raw;
+  }
 
   /// The next number the player must tap, or `null` when the game is finished.
   int? get expectedNumber => isFinished ? null : _expectedNumber;
 
-  bool get isFinished => _finishedAt != null;
+  bool get isFinished => _finishedElapsed != null;
 
   bool get isLocked =>
-      !isFinished && _lockedUntil != null && _clock().isBefore(_lockedUntil!);
+      !isFinished &&
+      _lockedUntilElapsed != null &&
+      _currentElapsed() < _lockedUntilElapsed!;
 
-  Duration get elapsed => (_finishedAt ?? _clock()).difference(_startedAt);
+  Duration get elapsed => _finishedElapsed ?? _currentElapsed();
 
   GameResult? get result => _result;
 
@@ -47,18 +70,18 @@ final class GameSession {
     }
 
     if (value != _expectedNumber) {
-      _lockedUntil = _clock().add(lockoutDuration);
+      _lockedUntilElapsed = _currentElapsed() + lockoutDuration;
       return TapResult.miss;
     }
 
     if (_expectedNumber == board.size) {
-      final finishedAt = _clock();
-      _finishedAt = finishedAt;
-      _lockedUntil = null;
+      final finishedElapsed = _currentElapsed();
+      _finishedElapsed = finishedElapsed;
+      _lockedUntilElapsed = null;
       _result = GameResult(
         boardSide: board.side,
-        elapsed: finishedAt.difference(_startedAt),
-        completedAt: finishedAt,
+        elapsed: finishedElapsed,
+        completedAt: _wallClock(),
       );
       return TapResult.finished;
     }

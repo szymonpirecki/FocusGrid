@@ -13,4 +13,8 @@ void main() {
       '02:05.9',
     );
   });
+
+  test('formatElapsed clamps negative durations to zero', () {
+    expect(formatElapsed(const Duration(milliseconds: -500)), '00:00.0');
+  });
 }

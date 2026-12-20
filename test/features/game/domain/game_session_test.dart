@@ -7,13 +7,19 @@ import 'package:focus_grid/features/game/domain/tap_result.dart';
 void main() {
   group('GameSession', () {
     late Board board2x2;
-    late DateTime now;
+    late Duration elapsed;
+    late DateTime completedAt;
     late GameSession session;
 
     setUp(() {
       board2x2 = Board.fromValues(side: 2, values: [3, 1, 4, 2]);
-      now = DateTime.utc(2026, 12, 20, 18, 0, 0);
-      session = GameSession(board: board2x2, clock: () => now);
+      elapsed = Duration.zero;
+      completedAt = DateTime.utc(2026, 12, 20, 18, 0, 0);
+      session = GameSession(
+        board: board2x2,
+        elapsedClock: () => elapsed,
+        wallClock: () => completedAt,
+      );
     });
 
     test(
@@ -25,7 +31,7 @@ void main() {
         expect(session.result, isNull);
         expect(session.elapsed, Duration.zero);
 
-        now = now.add(const Duration(seconds: 3));
+        elapsed += const Duration(seconds: 3);
         expect(session.elapsed, const Duration(seconds: 3));
       },
     );
@@ -38,33 +44,38 @@ void main() {
         expect(session.expectedNumber, 1);
 
         // Even a correct tap is ignored during the 1s lockout.
-        now = now.add(const Duration(milliseconds: 999));
+        elapsed += const Duration(milliseconds: 999);
         expect(session.isLocked, isTrue);
         expect(session.tap(1), TapResult.ignored);
         expect(session.expectedNumber, 1);
 
         // At exactly 1s the board unlocks and accepts taps again.
-        now = now.add(const Duration(milliseconds: 1));
+        elapsed += const Duration(milliseconds: 1);
         expect(session.isLocked, isFalse);
         expect(session.tap(1), TapResult.hit);
         expect(session.expectedNumber, 2);
+
+        // Tapping an already-found number counts as a miss and locks again.
+        expect(session.tap(1), TapResult.miss);
+        expect(session.isLocked, isTrue);
       },
     );
 
     test('finishes on final number and freezes elapsed time', () {
-      now = now.add(const Duration(seconds: 2));
+      elapsed += const Duration(seconds: 2);
       expect(session.tap(1), TapResult.hit);
 
       // Wrong tap locks for 1s while real time keeps advancing.
-      now = now.add(const Duration(seconds: 1));
+      elapsed += const Duration(seconds: 1);
       expect(session.tap(4), TapResult.miss);
-      now = now.add(const Duration(seconds: 1));
+      elapsed += const Duration(seconds: 1);
 
-      now = now.add(const Duration(seconds: 2));
+      elapsed += const Duration(seconds: 2);
       expect(session.tap(2), TapResult.hit);
       expect(session.tap(3), TapResult.hit);
 
-      now = now.add(const Duration(milliseconds: 500));
+      elapsed += const Duration(milliseconds: 500);
+      completedAt = DateTime.utc(2026, 12, 20, 18, 0, 6, 500);
       expect(session.tap(4), TapResult.finished);
 
       expect(session.isFinished, isTrue);
@@ -81,7 +92,7 @@ void main() {
       );
 
       // Time stays frozen and further taps are ignored after completion.
-      now = now.add(const Duration(seconds: 10));
+      elapsed += const Duration(seconds: 10);
       expect(session.elapsed, const Duration(seconds: 6, milliseconds: 500));
       expect(session.tap(4), TapResult.ignored);
     });
