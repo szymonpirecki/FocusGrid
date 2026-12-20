@@ -31,11 +31,10 @@ void main() {
 
     expect(findBlurFilter().enabled, isFalse);
 
-    // Tap wrong number (2 instead of 1) -> board blurs, locks, and shows penalty badge.
+    // Tap wrong number (2 instead of 1) -> screen blurs and locks.
     await tester.tap(_cellText('2'));
     await tester.pump();
     expect(findBlurFilter().enabled, isTrue);
-    expect(find.text('Błąd'), findsOneWidget);
 
     // Tapping the correct number during lockout is ignored by UI and domain.
     await tester.tap(_cellText('1'), warnIfMissed: false);
@@ -46,7 +45,6 @@ void main() {
     elapsed += const Duration(seconds: 1);
     await tester.pump(const Duration(seconds: 1));
     expect(findBlurFilter().enabled, isFalse);
-    expect(find.text('Błąd'), findsNothing);
 
     // Complete the board: 1 -> 2 -> 3 -> 4.
     elapsed += const Duration(seconds: 3, milliseconds: 300);

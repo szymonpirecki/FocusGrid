@@ -152,8 +152,7 @@ class _PlayScreenState extends State<PlayScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final colorScheme = Theme.of(context).colorScheme;
     final expected = _session.expectedNumber;
     final isLocked = _session.isLocked;
 
@@ -216,20 +215,7 @@ class _PlayScreenState extends State<PlayScreen> {
             child: screen,
           ),
         ),
-        if (isLocked)
-          ColoredBox(
-            color: colorScheme.error.withAlpha(36),
-            child: Center(
-              child: Text(
-                'Błąd',
-                style: theme.textTheme.displayLarge?.copyWith(
-                  color: colorScheme.error,
-                  fontWeight: FontWeight.w900,
-                  decoration: TextDecoration.none,
-                ),
-              ),
-            ),
-          ),
+        if (isLocked) ColoredBox(color: colorScheme.error.withAlpha(48)),
       ],
     );
   }
