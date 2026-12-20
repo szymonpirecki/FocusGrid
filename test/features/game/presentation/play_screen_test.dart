@@ -4,7 +4,7 @@ import 'package:focus_grid/features/game/presentation/play_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  testWidgets('wrong tap blurs and locks the board for 0.5s before unlocking', (
+  testWidgets('wrong tap blurs and locks the board for 1s before unlocking', (
     tester,
   ) async {
     var now = DateTime.utc(2026, 12, 20, 18, 0, 0);
@@ -26,13 +26,13 @@ void main() {
     await tester.pump();
     expect(findBlurFilter().enabled, isTrue);
 
-    // Advance 500ms -> board unlocks and blur disappears.
-    now = now.add(const Duration(milliseconds: 500));
-    await tester.pump(const Duration(milliseconds: 500));
+    // Advance 1s -> board unlocks and blur disappears.
+    now = now.add(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
     expect(findBlurFilter().enabled, isFalse);
 
     // Complete the board: 1 -> 2 -> 3 -> 4.
-    now = now.add(const Duration(seconds: 3, milliseconds: 800));
+    now = now.add(const Duration(seconds: 3, milliseconds: 300));
     await tester.tap(find.text('1').last);
     await tester.pump();
 

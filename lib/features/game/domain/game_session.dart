@@ -10,7 +10,7 @@ typedef Clock = DateTime Function();
 /// Each wrong tap locks the board for [lockoutDuration] while the timer
 /// continues running.
 final class GameSession {
-  static const Duration defaultLockoutDuration = Duration(milliseconds: 500);
+  static const Duration defaultLockoutDuration = Duration(seconds: 1);
 
   final Board board;
   final Duration lockoutDuration;
