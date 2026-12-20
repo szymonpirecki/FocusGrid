@@ -39,8 +39,9 @@ void main() {
     await tester.tap(find.text('4').last);
     await tester.pumpAndSettle();
 
-    expect(find.text('Brawo! Plansza ukończona'), findsOneWidget);
+    expect(find.byType(AlertDialog), findsOneWidget);
     expect(find.text('00:04.3'), findsWidgets);
+    expect(find.text('Plansza'), findsOneWidget);
     expect(find.text('Zagraj ponownie'), findsOneWidget);
   });
 }

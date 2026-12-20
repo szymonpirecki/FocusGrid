@@ -278,26 +278,43 @@ class _GameResultDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
 
     return AlertDialog(
-      title: const Text('Brawo! Plansza ukończona'),
+      contentPadding: const EdgeInsets.fromLTRB(24, 28, 24, 16),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _ResultRow(
-            label: 'Plansza',
-            value: '${result.boardSide}×${result.boardSide}',
+          Text(
+            formatElapsed(result.elapsed),
+            style: theme.textTheme.displaySmall?.copyWith(
+              fontWeight: FontWeight.w800,
+              color: colorScheme.primary,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
           ),
-          const SizedBox(height: 8),
-          _ResultRow(
-            label: 'Czas',
-            value: formatElapsed(result.elapsed),
-            emphasize: true,
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              Expanded(
+                child: _ResultStatChip(
+                  label: 'Plansza',
+                  value: '${result.boardSide}×${result.boardSide}',
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _ResultStatChip(
+                  label: 'Błędy',
+                  value: '${result.mistakes}',
+                  isWarning: result.mistakes > 0,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 8),
-          _ResultRow(label: 'Błędy', value: '${result.mistakes}'),
         ],
       ),
+      actionsAlignment: MainAxisAlignment.spaceBetween,
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
@@ -308,7 +325,7 @@ class _GameResultDialog extends StatelessWidget {
           child: Text(
             'Zagraj ponownie',
             style: theme.textTheme.labelLarge?.copyWith(
-              color: theme.colorScheme.onPrimary,
+              color: colorScheme.onPrimary,
             ),
           ),
         ),
@@ -317,36 +334,49 @@ class _GameResultDialog extends StatelessWidget {
   }
 }
 
-class _ResultRow extends StatelessWidget {
+class _ResultStatChip extends StatelessWidget {
   final String label;
   final String value;
-  final bool emphasize;
+  final bool isWarning;
 
-  const _ResultRow({
+  const _ResultStatChip({
     required this.label,
     required this.value,
-    this.emphasize = false,
+    this.isWarning = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(label, style: theme.textTheme.bodyLarge),
-        Text(
-          value,
-          style:
-              (emphasize
-                      ? theme.textTheme.titleLarge
-                      : theme.textTheme.titleMedium)
-                  ?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-        ),
-      ],
+    final colorScheme = theme.colorScheme;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colorScheme.outlineVariant),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: isWarning ? colorScheme.error : colorScheme.onSurface,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
