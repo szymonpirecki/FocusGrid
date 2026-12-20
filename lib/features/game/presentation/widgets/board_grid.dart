@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/theme/app_theme.dart';
 import '../../domain/board.dart';
 
 /// Responsive square grid displaying all cells of a Schulte [Board].
@@ -21,11 +22,11 @@ class BoardGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final spacing = board.side >= 6 ? 6.0 : 8.0;
+    final spacing = board.side >= 6 ? 7.0 : 10.0;
 
     final grid = GridView.builder(
       physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(2),
       itemCount: board.size,
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: board.side,
@@ -42,7 +43,6 @@ class BoardGrid extends StatelessWidget {
           boardSide: board.side,
           isFound: isFound,
           isWrong: isWrong,
-          colorScheme: colorScheme,
           onTap: () => onCellTap(value),
         );
       },
@@ -59,10 +59,10 @@ class BoardGrid extends StatelessWidget {
             IgnorePointer(
               child: Center(
                 child: Container(
-                  width: 8,
-                  height: 8,
+                  width: 7,
+                  height: 7,
                   decoration: BoxDecoration(
-                    color: colorScheme.primary.withAlpha(110),
+                    color: PaperZenColors.accent.withAlpha(115),
                     shape: BoxShape.circle,
                   ),
                 ),
@@ -74,12 +74,11 @@ class BoardGrid extends StatelessWidget {
   }
 }
 
-class _BoardCell extends StatelessWidget {
+class _BoardCell extends StatefulWidget {
   final int value;
   final int boardSide;
   final bool isFound;
   final bool isWrong;
-  final ColorScheme colorScheme;
   final VoidCallback onTap;
 
   const _BoardCell({
@@ -87,41 +86,66 @@ class _BoardCell extends StatelessWidget {
     required this.boardSide,
     required this.isFound,
     required this.isWrong,
-    required this.colorScheme,
     required this.onTap,
   });
 
   @override
+  State<_BoardCell> createState() => _BoardCellState();
+}
+
+class _BoardCellState extends State<_BoardCell> {
+  bool _pressed = false;
+
+  @override
   Widget build(BuildContext context) {
-    final backgroundColor = switch ((isWrong, isFound)) {
-      (true, _) => colorScheme.errorContainer,
-      (false, true) => colorScheme.surfaceContainerHighest.withAlpha(110),
-      (false, false) => colorScheme.surfaceContainerHigh,
+    final backgroundColor = switch ((widget.isWrong, widget.isFound)) {
+      (true, _) => const Color(0xFFFCE8E6),
+      (false, true) => PaperZenColors.cardFound,
+      (false, false) => PaperZenColors.card,
     };
 
-    final textColor = switch ((isWrong, isFound)) {
-      (true, _) => colorScheme.onErrorContainer,
-      (false, true) => colorScheme.onSurface.withAlpha(80),
-      (false, false) => colorScheme.onSurface,
+    final textColor = switch ((widget.isWrong, widget.isFound)) {
+      (true, _) => PaperZenColors.error,
+      (false, true) => PaperZenColors.inkFaded,
+      (false, false) => PaperZenColors.ink,
     };
 
-    final borderColor = switch ((isWrong, isFound)) {
-      (true, _) => colorScheme.error,
-      (false, true) => colorScheme.outlineVariant.withAlpha(70),
-      (false, false) => colorScheme.outlineVariant,
+    final borderColor = switch ((widget.isWrong, widget.isFound)) {
+      (true, _) => PaperZenColors.error,
+      (false, true) => PaperZenColors.borderSubtle,
+      (false, false) => PaperZenColors.border,
     };
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+    final radius = widget.boardSide >= 6 ? 10.0 : 14.0;
+
+    return GestureDetector(
+      onTapDown: (_) => setState(() => _pressed = true),
+      onTapUp: (_) => setState(() => _pressed = false),
+      onTapCancel: () => setState(() => _pressed = false),
+      onTap: widget.onTap,
+      child: AnimatedScale(
+        scale: _pressed ? 0.94 : 1.0,
+        duration: const Duration(milliseconds: 90),
+        curve: Curves.easeOut,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 140),
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOut,
           decoration: BoxDecoration(
             color: backgroundColor,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: borderColor, width: isWrong ? 2 : 1),
+            borderRadius: BorderRadius.circular(radius),
+            border: Border.all(
+              color: borderColor,
+              width: widget.isWrong ? 1.8 : 1,
+            ),
+            boxShadow: widget.isFound || _pressed
+                ? const []
+                : const [
+                    BoxShadow(
+                      color: PaperZenColors.shadow,
+                      blurRadius: 8,
+                      offset: Offset(0, 3),
+                    ),
+                  ],
           ),
           alignment: Alignment.center,
           child: FittedBox(
@@ -129,9 +153,9 @@ class _BoardCell extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.all(6),
               child: Text(
-                '$value',
+                '${widget.value}',
                 style: TextStyle(
-                  fontSize: _fontSizeForSide(boardSide),
+                  fontSize: _fontSizeForSide(widget.boardSide),
                   fontWeight: FontWeight.w700,
                   color: textColor,
                   fontFeatures: const [FontFeature.tabularFigures()],
@@ -146,9 +170,9 @@ class _BoardCell extends StatelessWidget {
 
   double _fontSizeForSide(int side) {
     return switch (side) {
-      <= 3 => 36,
-      4 => 30,
-      5 => 26,
+      <= 3 => 38,
+      4 => 32,
+      5 => 27,
       _ => 22,
     };
   }

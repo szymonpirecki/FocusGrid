@@ -60,7 +60,7 @@ void main() {
     await tester.tap(_cellText('4'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(Dialog), findsOneWidget);
     expect(find.text('00:04.3'), findsWidgets);
     expect(find.text('Zagraj ponownie (2×2)'), findsOneWidget);
     expect(find.text('Menu główne'), findsOneWidget);
@@ -72,7 +72,7 @@ void main() {
     await tester.tap(find.text('3×3'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(Dialog), findsNothing);
     expect(find.text('3×3'), findsOneWidget);
     expect(_cellText('9'), findsOneWidget);
   });
@@ -98,7 +98,7 @@ void main() {
     expect(find.text('2'), findsWidgets);
 
     elapsed += const Duration(seconds: 5);
-    await tester.tap(find.byIcon(Icons.refresh));
+    await tester.tap(find.byIcon(Icons.refresh_rounded));
     await tester.pump();
 
     expect(find.text('00:00.0'), findsOneWidget);

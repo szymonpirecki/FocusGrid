@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/duration_formatter.dart';
 import '../../stats/domain/best_times_repository.dart';
 import '../../stats/domain/record_outcome.dart';
@@ -133,11 +134,26 @@ class _PlayScreenState extends State<PlayScreen> {
     );
     if (!mounted) return;
 
-    final nextSide = await showDialog<int>(
+    final nextSide = await showGeneralDialog<int>(
       context: context,
       barrierDismissible: false,
-      builder: (context) =>
+      barrierColor: const Color(0x661C1917),
+      transitionDuration: const Duration(milliseconds: 220),
+      pageBuilder: (context, _, _) =>
           _GameResultDialog(result: result, recordOutcome: recordOutcome),
+      transitionBuilder: (context, animation, _, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+        );
+        return FadeTransition(
+          opacity: curved,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.94, end: 1.0).animate(curved),
+            child: child,
+          ),
+        );
+      },
     );
 
     if (!mounted) return;
@@ -152,7 +168,6 @@ class _PlayScreenState extends State<PlayScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     final expected = _session.expectedNumber;
     final isLocked = _session.isLocked;
 
@@ -167,7 +182,7 @@ class _PlayScreenState extends State<PlayScreen> {
                 _startNewSession();
               });
             },
-            icon: const Icon(Icons.refresh),
+            icon: const Icon(Icons.refresh_rounded),
           ),
         ],
       ),
@@ -176,14 +191,14 @@ class _PlayScreenState extends State<PlayScreen> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 520),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
               child: Column(
                 children: [
                   _GameHud(
                     expectedNumber: expected,
                     elapsedListenable: _elapsedNotifier,
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 22),
                   Expanded(
                     child: Center(
                       child: BoardGrid(
@@ -215,7 +230,7 @@ class _PlayScreenState extends State<PlayScreen> {
             child: screen,
           ),
         ),
-        if (isLocked) ColoredBox(color: colorScheme.error.withAlpha(48)),
+        if (isLocked) ColoredBox(color: PaperZenColors.error.withAlpha(48)),
       ],
     );
   }
@@ -232,33 +247,45 @@ class _GameHud extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
       decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colorScheme.outlineVariant),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: _HudItem(
-              label: 'Szukasz',
-              value: expectedNumber?.toString() ?? '✓',
-              highlight: true,
-            ),
-          ),
-          Expanded(
-            child: ValueListenableBuilder<Duration>(
-              valueListenable: elapsedListenable,
-              builder: (context, elapsed, _) {
-                return _HudItem(label: 'Czas', value: formatElapsed(elapsed));
-              },
-            ),
+        color: PaperZenColors.card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: PaperZenColors.border),
+        boxShadow: const [
+          BoxShadow(
+            color: PaperZenColors.shadow,
+            blurRadius: 10,
+            offset: Offset(0, 3),
           ),
         ],
+      ),
+      child: IntrinsicHeight(
+        child: Row(
+          children: [
+            Expanded(
+              child: _HudItem(
+                label: 'Szukasz',
+                value: expectedNumber?.toString() ?? '✓',
+                highlight: true,
+              ),
+            ),
+            const VerticalDivider(
+              width: 24,
+              thickness: 1,
+              color: PaperZenColors.borderSubtle,
+            ),
+            Expanded(
+              child: ValueListenableBuilder<Duration>(
+                valueListenable: elapsedListenable,
+                builder: (context, elapsed, _) {
+                  return _HudItem(label: 'Czas', value: formatElapsed(elapsed));
+                },
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -278,23 +305,24 @@ class _HudItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
           label,
-          style: theme.textTheme.labelMedium?.copyWith(
-            color: colorScheme.onSurfaceVariant,
+          style: theme.textTheme.labelSmall?.copyWith(
+            letterSpacing: 1.0,
+            fontWeight: FontWeight.w600,
+            color: PaperZenColors.inkMuted,
           ),
         ),
         const SizedBox(height: 4),
         Text(
           value,
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w700,
-            color: highlight ? colorScheme.primary : colorScheme.onSurface,
+          style: theme.textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.w800,
+            color: highlight ? PaperZenColors.accent : PaperZenColors.ink,
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
@@ -312,65 +340,77 @@ class _GameResultDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
     final otherSides = Board.standardSides
         .where((side) => side != result.boardSide)
         .take(3)
         .toList();
 
-    return AlertDialog(
-      contentPadding: const EdgeInsets.fromLTRB(24, 28, 24, 16),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            formatElapsed(result.elapsed),
-            textAlign: TextAlign.center,
-            style: theme.textTheme.displaySmall?.copyWith(
-              fontWeight: FontWeight.w800,
-              color: colorScheme.primary,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-          if (recordOutcome != null) ...[
-            const SizedBox(height: 10),
-            _RecordStatusBanner(outcome: recordOutcome!),
-          ],
-          const SizedBox(height: 24),
-          FilledButton.icon(
-            onPressed: () => Navigator.of(context).pop(result.boardSide),
-            style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-            ),
-            icon: const Icon(Icons.replay_rounded),
-            label: Text(
-              'Zagraj ponownie (${result.boardSide}×${result.boardSide})',
-            ),
-          ),
-          const SizedBox(height: 12),
-          Row(
+    return Dialog(
+      backgroundColor: PaperZenColors.card,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+        side: const BorderSide(color: PaperZenColors.border),
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 360),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 30, 24, 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (var i = 0; i < otherSides.length; i++) ...[
-                if (i > 0) const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.of(context).pop(otherSides[i]),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                    ),
-                    child: Text('${otherSides[i]}×${otherSides[i]}'),
-                  ),
+              Text(
+                formatElapsed(result.elapsed),
+                textAlign: TextAlign.center,
+                style: theme.textTheme.displayMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -1.0,
+                  color: PaperZenColors.ink,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
+              ),
+              if (recordOutcome != null) ...[
+                const SizedBox(height: 12),
+                _RecordStatusBanner(outcome: recordOutcome!),
               ],
+              const SizedBox(height: 26),
+              FilledButton.icon(
+                onPressed: () => Navigator.of(context).pop(result.boardSide),
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 15),
+                ),
+                icon: const Icon(Icons.replay_rounded),
+                label: Text(
+                  'Zagraj ponownie (${result.boardSide}×${result.boardSide})',
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  for (var i = 0; i < otherSides.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () =>
+                            Navigator.of(context).pop(otherSides[i]),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                        ),
+                        child: Text('${otherSides[i]}×${otherSides[i]}'),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Menu główne'),
+              ),
             ],
           ),
-          const SizedBox(height: 8),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Menu główne'),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -384,7 +424,6 @@ class _RecordStatusBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
 
     if (outcome.isNewRecord) {
       final label = outcome.isFirstRecord
@@ -393,26 +432,30 @@ class _RecordStatusBanner extends StatelessWidget {
 
       return Center(
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
           decoration: BoxDecoration(
-            color: colorScheme.primaryContainer,
+            color: PaperZenColors.goldSoft,
             borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: const Color(0xFFEBD3A7)),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
+              const Icon(
                 Icons.emoji_events_rounded,
                 size: 16,
-                color: colorScheme.onPrimaryContainer,
+                color: PaperZenColors.gold,
               ),
               const SizedBox(width: 6),
-              Text(
-                label,
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: colorScheme.onPrimaryContainer,
-                  fontWeight: FontWeight.w700,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+              Flexible(
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: PaperZenColors.ink,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
               ),
             ],
@@ -430,7 +473,7 @@ class _RecordStatusBanner extends StatelessWidget {
       text,
       textAlign: TextAlign.center,
       style: theme.textTheme.bodyMedium?.copyWith(
-        color: colorScheme.onSurfaceVariant,
+        color: PaperZenColors.inkMuted,
         fontFeatures: const [FontFeature.tabularFigures()],
       ),
     );
