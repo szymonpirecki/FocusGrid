@@ -6,25 +6,26 @@ typedef Clock = DateTime Function();
 
 /// Manages the state and rules of a single Schulte table playthrough.
 ///
-/// The timer starts immediately when the session is created (classic rules),
-/// and each wrong tap adds [mistakePenalty] to [elapsed].
+/// The timer starts immediately when the session is created (classic rules).
+/// Each wrong tap locks the board for [lockoutDuration] while the timer
+/// continues running.
 final class GameSession {
-  static const Duration defaultMistakePenalty = Duration(milliseconds: 500);
+  static const Duration defaultLockoutDuration = Duration(milliseconds: 500);
 
   final Board board;
-  final Duration mistakePenalty;
+  final Duration lockoutDuration;
   final Clock _clock;
   final DateTime _startedAt;
 
   int _expectedNumber = 1;
-  Duration _penalty = Duration.zero;
+  DateTime? _lockedUntil;
   DateTime? _finishedAt;
   GameResult? _result;
 
   GameSession({
     required this.board,
     Clock clock = DateTime.now,
-    this.mistakePenalty = defaultMistakePenalty,
+    this.lockoutDuration = defaultLockoutDuration,
   }) : _clock = clock,
        _startedAt = clock();
 
@@ -33,28 +34,30 @@ final class GameSession {
 
   bool get isFinished => _finishedAt != null;
 
-  /// Total elapsed time including any mistake time penalties.
-  Duration get elapsed =>
-      (_finishedAt ?? _clock()).difference(_startedAt) + _penalty;
+  bool get isLocked =>
+      !isFinished && _lockedUntil != null && _clock().isBefore(_lockedUntil!);
+
+  Duration get elapsed => (_finishedAt ?? _clock()).difference(_startedAt);
 
   GameResult? get result => _result;
 
   TapResult tap(int value) {
-    if (isFinished) {
+    if (isFinished || isLocked) {
       return TapResult.ignored;
     }
 
     if (value != _expectedNumber) {
-      _penalty += mistakePenalty;
+      _lockedUntil = _clock().add(lockoutDuration);
       return TapResult.miss;
     }
 
     if (_expectedNumber == board.size) {
       final finishedAt = _clock();
       _finishedAt = finishedAt;
+      _lockedUntil = null;
       _result = GameResult(
         boardSide: board.side,
-        elapsed: finishedAt.difference(_startedAt) + _penalty,
+        elapsed: finishedAt.difference(_startedAt),
         completedAt: finishedAt,
       );
       return TapResult.finished;

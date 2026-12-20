@@ -16,65 +16,74 @@ void main() {
       session = GameSession(board: board2x2, clock: () => now);
     });
 
-    test('starts immediately with expectedNumber 1 and zero elapsed time', () {
-      expect(session.expectedNumber, 1);
-      expect(session.isFinished, isFalse);
-      expect(session.result, isNull);
-      expect(session.elapsed, Duration.zero);
-
-      now = now.add(const Duration(seconds: 3));
-      expect(session.elapsed, const Duration(seconds: 3));
-    });
-
-    test('adds 500ms time penalty for each wrong tap', () {
-      expect(session.tap(2), TapResult.miss);
-      expect(session.expectedNumber, 1);
-      expect(session.elapsed, const Duration(milliseconds: 500));
-
-      expect(session.tap(1), TapResult.hit);
-      expect(session.expectedNumber, 2);
-      expect(session.elapsed, const Duration(milliseconds: 500));
-
-      expect(session.tap(1), TapResult.miss);
-      expect(session.expectedNumber, 2);
-      expect(session.elapsed, const Duration(seconds: 1));
-    });
-
     test(
-      'includes penalties in final GameResult and freezes time on finish',
+      'starts immediately with expectedNumber 1, unlocked, zero elapsed',
       () {
-        now = now.add(const Duration(seconds: 2));
-        expect(session.tap(1), TapResult.hit);
+        expect(session.expectedNumber, 1);
+        expect(session.isLocked, isFalse);
+        expect(session.isFinished, isFalse);
+        expect(session.result, isNull);
+        expect(session.elapsed, Duration.zero);
 
-        // 1 wrong tap -> +0.5s penalty
-        now = now.add(const Duration(seconds: 1));
-        expect(session.tap(4), TapResult.miss);
-
-        now = now.add(const Duration(seconds: 2));
-        expect(session.tap(2), TapResult.hit);
-        expect(session.tap(3), TapResult.hit);
-
-        now = now.add(const Duration(milliseconds: 500));
-        expect(session.tap(4), TapResult.finished);
-
-        // 5.5s real time + 0.5s penalty = 6.0s total
-        expect(session.isFinished, isTrue);
-        expect(session.expectedNumber, isNull);
-        expect(session.elapsed, const Duration(seconds: 6));
-        expect(
-          session.result,
-          GameResult(
-            boardSide: 2,
-            elapsed: const Duration(seconds: 6),
-            completedAt: DateTime.utc(2026, 12, 20, 18, 0, 5, 500),
-          ),
-        );
-
-        // Time stays frozen and further taps are ignored after completion.
-        now = now.add(const Duration(seconds: 10));
-        expect(session.elapsed, const Duration(seconds: 6));
-        expect(session.tap(4), TapResult.ignored);
+        now = now.add(const Duration(seconds: 3));
+        expect(session.elapsed, const Duration(seconds: 3));
       },
     );
+
+    test(
+      'locks board for 500ms after a wrong tap and ignores taps while locked',
+      () {
+        expect(session.tap(2), TapResult.miss);
+        expect(session.isLocked, isTrue);
+        expect(session.expectedNumber, 1);
+
+        // Even a correct tap is ignored during the 500ms lockout.
+        now = now.add(const Duration(milliseconds: 499));
+        expect(session.isLocked, isTrue);
+        expect(session.tap(1), TapResult.ignored);
+        expect(session.expectedNumber, 1);
+
+        // At exactly 500ms the board unlocks and accepts taps again.
+        now = now.add(const Duration(milliseconds: 1));
+        expect(session.isLocked, isFalse);
+        expect(session.tap(1), TapResult.hit);
+        expect(session.expectedNumber, 2);
+      },
+    );
+
+    test('finishes on final number and freezes elapsed time', () {
+      now = now.add(const Duration(seconds: 2));
+      expect(session.tap(1), TapResult.hit);
+
+      // Wrong tap locks for 0.5s while real time keeps advancing.
+      now = now.add(const Duration(seconds: 1));
+      expect(session.tap(4), TapResult.miss);
+      now = now.add(const Duration(milliseconds: 500));
+
+      now = now.add(const Duration(seconds: 2));
+      expect(session.tap(2), TapResult.hit);
+      expect(session.tap(3), TapResult.hit);
+
+      now = now.add(const Duration(milliseconds: 500));
+      expect(session.tap(4), TapResult.finished);
+
+      expect(session.isFinished, isTrue);
+      expect(session.isLocked, isFalse);
+      expect(session.expectedNumber, isNull);
+      expect(session.elapsed, const Duration(seconds: 6));
+      expect(
+        session.result,
+        GameResult(
+          boardSide: 2,
+          elapsed: const Duration(seconds: 6),
+          completedAt: DateTime.utc(2026, 12, 20, 18, 0, 6),
+        ),
+      );
+
+      // Time stays frozen and further taps are ignored after completion.
+      now = now.add(const Duration(seconds: 10));
+      expect(session.elapsed, const Duration(seconds: 6));
+      expect(session.tap(4), TapResult.ignored);
+    });
   });
 }

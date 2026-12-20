@@ -30,7 +30,7 @@ class PlayScreen extends StatefulWidget {
 class _PlayScreenState extends State<PlayScreen> {
   late GameSession _session;
   Timer? _ticker;
-  Timer? _wrongHighlightTimer;
+  Timer? _lockoutTimer;
   int? _wrongNumber;
 
   @override
@@ -42,13 +42,13 @@ class _PlayScreenState extends State<PlayScreen> {
   @override
   void dispose() {
     _ticker?.cancel();
-    _wrongHighlightTimer?.cancel();
+    _lockoutTimer?.cancel();
     super.dispose();
   }
 
   void _startNewSession({Board? board}) {
     _ticker?.cancel();
-    _wrongHighlightTimer?.cancel();
+    _lockoutTimer?.cancel();
 
     _session = GameSession(
       board: board ?? Board(side: widget.boardSide),
@@ -76,9 +76,10 @@ class _PlayScreenState extends State<PlayScreen> {
         });
       case TapResult.miss:
         unawaited(HapticFeedback.heavyImpact());
-        _flashWrongCell(value);
+        _triggerLockout(value);
       case TapResult.finished:
         _ticker?.cancel();
+        _lockoutTimer?.cancel();
         unawaited(HapticFeedback.mediumImpact());
         setState(() {
           _wrongNumber = null;
@@ -92,12 +93,12 @@ class _PlayScreenState extends State<PlayScreen> {
     }
   }
 
-  void _flashWrongCell(int value) {
-    _wrongHighlightTimer?.cancel();
+  void _triggerLockout(int value) {
+    _lockoutTimer?.cancel();
     setState(() {
       _wrongNumber = value;
     });
-    _wrongHighlightTimer = Timer(const Duration(milliseconds: 350), () {
+    _lockoutTimer = Timer(_session.lockoutDuration, () {
       if (!mounted) return;
       setState(() {
         _wrongNumber = null;
@@ -125,6 +126,7 @@ class _PlayScreenState extends State<PlayScreen> {
   @override
   Widget build(BuildContext context) {
     final expected = _session.expectedNumber;
+    final isLocked = _session.isLocked;
 
     return Scaffold(
       appBar: AppBar(
@@ -149,11 +151,7 @@ class _PlayScreenState extends State<PlayScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               child: Column(
                 children: [
-                  _GameHud(
-                    expectedNumber: expected,
-                    elapsed: _session.elapsed,
-                    showPenaltyFlash: _wrongNumber != null,
-                  ),
+                  _GameHud(expectedNumber: expected, elapsed: _session.elapsed),
                   const SizedBox(height: 20),
                   Expanded(
                     child: Center(
@@ -161,6 +159,7 @@ class _PlayScreenState extends State<PlayScreen> {
                         board: _session.board,
                         expectedNumber: expected,
                         wrongNumber: _wrongNumber,
+                        isLocked: isLocked,
                         onCellTap: _handleCellTap,
                       ),
                     ),
@@ -179,13 +178,8 @@ class _PlayScreenState extends State<PlayScreen> {
 class _GameHud extends StatelessWidget {
   final int? expectedNumber;
   final Duration elapsed;
-  final bool showPenaltyFlash;
 
-  const _GameHud({
-    required this.expectedNumber,
-    required this.elapsed,
-    required this.showPenaltyFlash,
-  });
+  const _GameHud({required this.expectedNumber, required this.elapsed});
 
   @override
   Widget build(BuildContext context) {
@@ -208,11 +202,7 @@ class _GameHud extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: _HudItem(
-              label: showPenaltyFlash ? 'Kara +0.5s' : 'Czas',
-              value: formatElapsed(elapsed),
-              isWarning: showPenaltyFlash,
-            ),
+            child: _HudItem(label: 'Czas', value: formatElapsed(elapsed)),
           ),
         ],
       ),
@@ -224,13 +214,11 @@ class _HudItem extends StatelessWidget {
   final String label;
   final String value;
   final bool highlight;
-  final bool isWarning;
 
   const _HudItem({
     required this.label,
     required this.value,
     this.highlight = false,
-    this.isWarning = false,
   });
 
   @override
@@ -238,20 +226,13 @@ class _HudItem extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    final valueColor = highlight
-        ? colorScheme.primary
-        : isWarning
-        ? colorScheme.error
-        : colorScheme.onSurface;
-
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
           label,
           style: theme.textTheme.labelMedium?.copyWith(
-            color: isWarning ? colorScheme.error : colorScheme.onSurfaceVariant,
-            fontWeight: isWarning ? FontWeight.w700 : null,
+            color: colorScheme.onSurfaceVariant,
           ),
         ),
         const SizedBox(height: 4),
@@ -259,7 +240,7 @@ class _HudItem extends StatelessWidget {
           value,
           style: theme.textTheme.titleLarge?.copyWith(
             fontWeight: FontWeight.w700,
-            color: valueColor,
+            color: highlight ? colorScheme.primary : colorScheme.onSurface,
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),

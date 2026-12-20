@@ -1,12 +1,17 @@
+import 'dart:ui';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/board.dart';
 
 /// Responsive square grid displaying all cells of a Schulte [Board].
+///
+/// When [isLocked] is true, interactions are blocked and the board is blurred.
 class BoardGrid extends StatelessWidget {
   final Board board;
   final int? expectedNumber;
   final int? wrongNumber;
+  final bool isLocked;
   final ValueChanged<int> onCellTap;
 
   const BoardGrid({
@@ -14,6 +19,7 @@ class BoardGrid extends StatelessWidget {
     required this.board,
     required this.expectedNumber,
     required this.wrongNumber,
+    required this.isLocked,
     required this.onCellTap,
   });
 
@@ -22,30 +28,48 @@ class BoardGrid extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final spacing = board.side >= 6 ? 6.0 : 8.0;
 
+    final grid = GridView.builder(
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: board.size,
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: board.side,
+        crossAxisSpacing: spacing,
+        mainAxisSpacing: spacing,
+      ),
+      itemBuilder: (context, index) {
+        final value = board.values[index];
+        final isFound = expectedNumber == null || value < expectedNumber!;
+        final isWrong = wrongNumber == value;
+
+        return _BoardCell(
+          value: value,
+          boardSide: board.side,
+          isFound: isFound,
+          isWrong: isWrong,
+          colorScheme: colorScheme,
+          onTap: () => onCellTap(value),
+        );
+      },
+    );
+
     return AspectRatio(
       aspectRatio: 1,
-      child: GridView.builder(
-        physics: const NeverScrollableScrollPhysics(),
-        itemCount: board.size,
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: board.side,
-          crossAxisSpacing: spacing,
-          mainAxisSpacing: spacing,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            IgnorePointer(
+              ignoring: isLocked,
+              child: ImageFiltered(
+                enabled: isLocked,
+                imageFilter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+                child: grid,
+              ),
+            ),
+            if (isLocked) ColoredBox(color: colorScheme.error.withAlpha(24)),
+          ],
         ),
-        itemBuilder: (context, index) {
-          final value = board.values[index];
-          final isFound = expectedNumber == null || value < expectedNumber!;
-          final isWrong = wrongNumber == value;
-
-          return _BoardCell(
-            value: value,
-            boardSide: board.side,
-            isFound: isFound,
-            isWrong: isWrong,
-            colorScheme: colorScheme,
-            onTap: () => onCellTap(value),
-          );
-        },
       ),
     );
   }
