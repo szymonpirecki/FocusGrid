@@ -1,0 +1,16 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:focus_grid/core/utils/duration_formatter.dart';
+
+void main() {
+  test('formatElapsed formats durations as MM:SS.d', () {
+    expect(formatElapsed(Duration.zero), '00:00.0');
+    expect(
+      formatElapsed(const Duration(seconds: 7, milliseconds: 450)),
+      '00:07.4',
+    );
+    expect(
+      formatElapsed(const Duration(minutes: 2, seconds: 5, milliseconds: 900)),
+      '02:05.9',
+    );
+  });
+}

@@ -1,0 +1,46 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:focus_grid/features/game/domain/board.dart';
+import 'package:focus_grid/features/game/presentation/play_screen.dart';
+
+void main() {
+  testWidgets('completing a 2x2 board tracks mistakes and shows result dialog', (
+    tester,
+  ) async {
+    var now = DateTime.utc(2026, 12, 20, 18, 0, 0);
+    final board = Board.fromValues(side: 2, values: [3, 1, 4, 2]);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlayScreen(boardSide: 2, initialBoard: board, clock: () => now),
+      ),
+    );
+
+    expect(find.text('Szukasz'), findsOneWidget);
+    expect(find.text('00:00.0'), findsOneWidget);
+
+    // Tap wrong number first (2 instead of 1).
+    await tester.tap(find.text('2'));
+    await tester.pump();
+    // Advance past the 220ms wrong-highlight timer so no pending timers remain.
+    await tester.pump(const Duration(milliseconds: 250));
+
+    // Complete the board: 1 -> 2 -> 3 -> 4.
+    now = now.add(const Duration(seconds: 4, milliseconds: 300));
+    await tester.tap(find.text('1').last);
+    await tester.pump();
+
+    await tester.tap(find.text('2').last);
+    await tester.pump();
+
+    await tester.tap(find.text('3').last);
+    await tester.pump();
+
+    await tester.tap(find.text('4').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Brawo! Plansza ukończona'), findsOneWidget);
+    expect(find.text('00:04.3'), findsWidgets);
+    expect(find.text('Zagraj ponownie'), findsOneWidget);
+  });
+}
