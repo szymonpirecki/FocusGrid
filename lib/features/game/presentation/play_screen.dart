@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/utils/duration_formatter.dart';
 import '../domain/board.dart';
@@ -97,7 +97,7 @@ class _PlayScreenState extends State<PlayScreen> {
     setState(() {
       _wrongNumber = value;
     });
-    _wrongHighlightTimer = Timer(const Duration(milliseconds: 220), () {
+    _wrongHighlightTimer = Timer(const Duration(milliseconds: 350), () {
       if (!mounted) return;
       setState(() {
         _wrongNumber = null;
@@ -152,7 +152,7 @@ class _PlayScreenState extends State<PlayScreen> {
                   _GameHud(
                     expectedNumber: expected,
                     elapsed: _session.elapsed,
-                    mistakes: _session.mistakes,
+                    showPenaltyFlash: _wrongNumber != null,
                   ),
                   const SizedBox(height: 20),
                   Expanded(
@@ -179,12 +179,12 @@ class _PlayScreenState extends State<PlayScreen> {
 class _GameHud extends StatelessWidget {
   final int? expectedNumber;
   final Duration elapsed;
-  final int mistakes;
+  final bool showPenaltyFlash;
 
   const _GameHud({
     required this.expectedNumber,
     required this.elapsed,
-    required this.mistakes,
+    required this.showPenaltyFlash,
   });
 
   @override
@@ -208,13 +208,10 @@ class _GameHud extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: _HudItem(label: 'Czas', value: formatElapsed(elapsed)),
-          ),
-          Expanded(
             child: _HudItem(
-              label: 'Błędy',
-              value: '$mistakes',
-              isWarning: mistakes > 0,
+              label: showPenaltyFlash ? 'Kara +0.5s' : 'Czas',
+              value: formatElapsed(elapsed),
+              isWarning: showPenaltyFlash,
             ),
           ),
         ],
@@ -253,7 +250,8 @@ class _HudItem extends StatelessWidget {
         Text(
           label,
           style: theme.textTheme.labelMedium?.copyWith(
-            color: colorScheme.onSurfaceVariant,
+            color: isWarning ? colorScheme.error : colorScheme.onSurfaceVariant,
+            fontWeight: isWarning ? FontWeight.w700 : null,
           ),
         ),
         const SizedBox(height: 4),
@@ -293,24 +291,20 @@ class _GameResultDialog extends StatelessWidget {
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
-          const SizedBox(height: 20),
-          Row(
-            children: [
-              Expanded(
-                child: _ResultStatChip(
-                  label: 'Plansza',
-                  value: '${result.boardSide}×${result.boardSide}',
-                ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 14),
+            decoration: BoxDecoration(
+              color: colorScheme.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: colorScheme.outlineVariant),
+            ),
+            child: Text(
+              'Plansza ${result.boardSide}×${result.boardSide}',
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: colorScheme.onSurfaceVariant,
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _ResultStatChip(
-                  label: 'Błędy',
-                  value: '${result.mistakes}',
-                  isWarning: result.mistakes > 0,
-                ),
-              ),
-            ],
+            ),
           ),
         ],
       ),
@@ -330,53 +324,6 @@ class _GameResultDialog extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _ResultStatChip extends StatelessWidget {
-  final String label;
-  final String value;
-  final bool isWarning;
-
-  const _ResultStatChip({
-    required this.label,
-    required this.value,
-    this.isWarning = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: colorScheme.outlineVariant),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            label,
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-              color: isWarning ? colorScheme.error : colorScheme.onSurface,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
