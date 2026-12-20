@@ -284,23 +284,6 @@ class _GameResultDialog extends StatelessWidget {
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
-          const SizedBox(height: 12),
-          Center(
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 14),
-              decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: colorScheme.outlineVariant),
-              ),
-              child: Text(
-                'Plansza ${result.boardSide}×${result.boardSide}',
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-          ),
           const SizedBox(height: 24),
           FilledButton.icon(
             onPressed: () => Navigator.of(context).pop(result.boardSide),

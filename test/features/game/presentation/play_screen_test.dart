@@ -47,7 +47,6 @@ void main() {
 
     expect(find.byType(AlertDialog), findsOneWidget);
     expect(find.text('00:04.3'), findsWidgets);
-    expect(find.text('Plansza 2×2'), findsOneWidget);
     expect(find.text('Zagraj ponownie (2×2)'), findsOneWidget);
     expect(find.text('3×3'), findsOneWidget);
     expect(find.text('4×4'), findsOneWidget);
