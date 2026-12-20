@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:focus_grid/features/game/domain/board.dart';
 import 'package:focus_grid/features/game/presentation/play_screen.dart';
 import 'package:focus_grid/features/game/presentation/widgets/board_grid.dart';
+import 'package:focus_grid/features/stats/data/in_memory_best_times_repository.dart';
 import 'package:material_ui/material_ui.dart';
 
 Finder _cellText(String text) {
@@ -103,5 +104,37 @@ void main() {
     await tester.pump();
 
     expect(find.text('00:00.0'), findsOneWidget);
+  });
+
+  testWidgets('shows new record delta in result dialog when beating PB', (
+    tester,
+  ) async {
+    var elapsed = Duration.zero;
+    final board = Board.fromValues(side: 2, values: [1, 2, 3, 4]);
+    final repo = InMemoryBestTimesRepository({2: const Duration(seconds: 5)});
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlayScreen(
+          boardSide: 2,
+          initialBoard: board,
+          elapsedClock: () => elapsed,
+          bestTimesRepository: repo,
+        ),
+      ),
+    );
+
+    elapsed += const Duration(seconds: 4, milliseconds: 400);
+    for (final n in ['1', '2', '3', '4']) {
+      await tester.tap(_cellText(n));
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+
+    expect(find.text('Nowy rekord! (-0.6 s)'), findsOneWidget);
+    expect(
+      await repo.getBestTime(2),
+      const Duration(seconds: 4, milliseconds: 400),
+    );
   });
 }

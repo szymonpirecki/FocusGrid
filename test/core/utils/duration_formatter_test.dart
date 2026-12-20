@@ -17,4 +17,9 @@ void main() {
   test('formatElapsed clamps negative durations to zero', () {
     expect(formatElapsed(const Duration(milliseconds: -500)), '00:00.0');
   });
+
+  test('formatDeltaSeconds formats signed seconds with one decimal', () {
+    expect(formatDeltaSeconds(const Duration(milliseconds: -600)), '-0.6 s');
+    expect(formatDeltaSeconds(const Duration(milliseconds: 400)), '+0.4 s');
+  });
 }

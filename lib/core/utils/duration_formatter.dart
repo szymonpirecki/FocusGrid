@@ -13,3 +13,11 @@ String formatElapsed(Duration duration) {
   final secondsStr = seconds.toString().padLeft(2, '0');
   return '$minutesStr:$secondsStr.$deciseconds';
 }
+
+/// Formats a signed time difference in seconds with one decimal place
+/// (e.g. `-0.6 s` or `+0.4 s`).
+String formatDeltaSeconds(Duration delta) {
+  final sign = delta.isNegative ? '-' : '+';
+  final absSeconds = delta.abs().inMilliseconds / 1000.0;
+  return '$sign${absSeconds.toStringAsFixed(1)} s';
+}

@@ -1,11 +1,17 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/utils/duration_formatter.dart';
+import '../../stats/domain/best_times_repository.dart';
 import '../domain/board.dart';
 import 'play_screen.dart';
 
 /// Landing screen allowing the player to pick a board size and start playing.
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  final BestTimesRepository bestTimesRepository;
+
+  const HomeScreen({super.key, required this.bestTimesRepository});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -13,19 +19,42 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _selectedSide = Board.defaultSide;
+  Duration? _selectedBestTime;
+  int _loadGeneration = 0;
 
-  void _startGame() {
-    Navigator.of(context).push(
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadBestTime(_selectedSide));
+  }
+
+  Future<void> _loadBestTime(int side) async {
+    final generation = ++_loadGeneration;
+    final best = await widget.bestTimesRepository.getBestTime(side);
+    if (!mounted || generation != _loadGeneration) return;
+    setState(() {
+      _selectedBestTime = best;
+    });
+  }
+
+  Future<void> _startGame() async {
+    await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => PlayScreen(boardSide: _selectedSide),
+        builder: (_) => PlayScreen(
+          boardSide: _selectedSide,
+          bestTimesRepository: widget.bestTimesRepository,
+        ),
       ),
     );
+    if (!mounted) return;
+    await _loadBestTime(_selectedSide);
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final bestTime = _selectedBestTime;
 
     return Scaffold(
       body: SafeArea(
@@ -84,12 +113,20 @@ class _HomeScreenState extends State<HomeScreen> {
                             ],
                             selected: {_selectedSide},
                             onSelectionChanged: (selection) {
+                              final nextSide = selection.first;
                               setState(() {
-                                _selectedSide = selection.first;
+                                _selectedSide = nextSide;
+                                _selectedBestTime = null;
                               });
+                              unawaited(_loadBestTime(nextSide));
                             },
                           ),
-                          const SizedBox(height: 32),
+                          const SizedBox(height: 16),
+                          _BestTimeBadge(
+                            boardSide: _selectedSide,
+                            bestTime: bestTime,
+                          ),
+                          const SizedBox(height: 28),
                           FilledButton.icon(
                             onPressed: _startGame,
                             style: FilledButton.styleFrom(
@@ -109,6 +146,55 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             );
           },
+        ),
+      ),
+    );
+  }
+}
+
+class _BestTimeBadge extends StatelessWidget {
+  final int boardSide;
+  final Duration? bestTime;
+
+  const _BestTimeBadge({required this.boardSide, required this.bestTime});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final hasRecord = bestTime != null;
+
+    return Center(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: colorScheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: colorScheme.outlineVariant),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.emoji_events_outlined,
+              size: 16,
+              color: hasRecord
+                  ? colorScheme.primary
+                  : colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              hasRecord
+                  ? 'Najlepszy czas $boardSide×$boardSide: ${formatElapsed(bestTime!)}'
+                  : 'Brak rekordu dla $boardSide×$boardSide',
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: hasRecord
+                    ? colorScheme.onSurface
+                    : colorScheme.onSurfaceVariant,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
         ),
       ),
     );

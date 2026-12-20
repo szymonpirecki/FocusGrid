@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/utils/duration_formatter.dart';
+import '../../stats/domain/best_times_repository.dart';
+import '../../stats/domain/record_outcome.dart';
 import '../domain/board.dart';
 import '../domain/game_result.dart';
 import '../domain/game_session.dart';
@@ -17,6 +19,7 @@ class PlayScreen extends StatefulWidget {
   final Board? initialBoard;
   final ElapsedClock? elapsedClock;
   final Clock wallClock;
+  final BestTimesRepository? bestTimesRepository;
 
   const PlayScreen({
     super.key,
@@ -24,6 +27,7 @@ class PlayScreen extends StatefulWidget {
     this.initialBoard,
     this.elapsedClock,
     this.wallClock = DateTime.now,
+    this.bestTimesRepository,
   });
 
   @override
@@ -102,7 +106,7 @@ class _PlayScreenState extends State<PlayScreen> {
         });
         final result = _session.result;
         if (result != null) {
-          unawaited(_showResultDialog(result));
+          unawaited(_finishAndShowResult(result));
         }
       case TapResult.ignored:
         break;
@@ -122,11 +126,17 @@ class _PlayScreenState extends State<PlayScreen> {
     });
   }
 
-  Future<void> _showResultDialog(GameResult result) async {
+  Future<void> _finishAndShowResult(GameResult result) async {
+    final recordOutcome = await widget.bestTimesRepository?.recordResult(
+      result,
+    );
+    if (!mounted) return;
+
     final nextSide = await showDialog<int>(
       context: context,
       barrierDismissible: false,
-      builder: (context) => _GameResultDialog(result: result),
+      builder: (context) =>
+          _GameResultDialog(result: result, recordOutcome: recordOutcome),
     );
 
     if (!mounted) return;
@@ -278,8 +288,9 @@ class _HudItem extends StatelessWidget {
 
 class _GameResultDialog extends StatelessWidget {
   final GameResult result;
+  final RecordOutcome? recordOutcome;
 
-  const _GameResultDialog({required this.result});
+  const _GameResultDialog({required this.result, required this.recordOutcome});
 
   @override
   Widget build(BuildContext context) {
@@ -305,6 +316,10 @@ class _GameResultDialog extends StatelessWidget {
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
+          if (recordOutcome != null) ...[
+            const SizedBox(height: 10),
+            _RecordStatusBanner(outcome: recordOutcome!),
+          ],
           const SizedBox(height: 24),
           FilledButton.icon(
             onPressed: () => Navigator.of(context).pop(result.boardSide),
@@ -339,6 +354,67 @@ class _GameResultDialog extends StatelessWidget {
             child: const Text('Menu główne'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _RecordStatusBanner extends StatelessWidget {
+  final RecordOutcome outcome;
+
+  const _RecordStatusBanner({required this.outcome});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    if (outcome.isNewRecord) {
+      final label = outcome.isFirstRecord
+          ? 'Pierwszy rekord!'
+          : 'Nowy rekord! (${formatDeltaSeconds(outcome.delta!)})';
+
+      return Center(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          decoration: BoxDecoration(
+            color: colorScheme.primaryContainer,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.emoji_events_rounded,
+                size: 16,
+                color: colorScheme.onPrimaryContainer,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: colorScheme.onPrimaryContainer,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final delta = outcome.delta ?? Duration.zero;
+    final text = delta == Duration.zero
+        ? 'Wyrównany rekord (${formatElapsed(outcome.bestTime)})'
+        : '${formatDeltaSeconds(delta)} do rekordu (${formatElapsed(outcome.bestTime)})';
+
+    return Text(
+      text,
+      textAlign: TextAlign.center,
+      style: theme.textTheme.bodyMedium?.copyWith(
+        color: colorScheme.onSurfaceVariant,
+        fontFeatures: const [FontFeature.tabularFigures()],
       ),
     );
   }

@@ -1,0 +1,92 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:focus_grid/features/game/domain/game_result.dart';
+import 'package:focus_grid/features/stats/data/shared_prefs_best_times_repository.dart';
+import 'package:focus_grid/features/stats/domain/record_outcome.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  group('RecordOutcome.evaluate', () {
+    test('marks first run as first record without delta', () {
+      final outcome = RecordOutcome.evaluate(
+        elapsed: const Duration(seconds: 15),
+        previousBest: null,
+      );
+
+      expect(outcome.isNewRecord, isTrue);
+      expect(outcome.isFirstRecord, isTrue);
+      expect(outcome.bestTime, const Duration(seconds: 15));
+      expect(outcome.delta, isNull);
+    });
+
+    test('computes negative delta when beating an existing record', () {
+      final outcome = RecordOutcome.evaluate(
+        elapsed: const Duration(seconds: 14, milliseconds: 400),
+        previousBest: const Duration(seconds: 15),
+      );
+
+      expect(outcome.isNewRecord, isTrue);
+      expect(outcome.isFirstRecord, isFalse);
+      expect(outcome.bestTime, const Duration(seconds: 14, milliseconds: 400));
+      expect(outcome.delta, const Duration(milliseconds: -600));
+    });
+
+    test('computes positive delta when slower than existing record', () {
+      final outcome = RecordOutcome.evaluate(
+        elapsed: const Duration(seconds: 15, milliseconds: 400),
+        previousBest: const Duration(seconds: 15),
+      );
+
+      expect(outcome.isNewRecord, isFalse);
+      expect(outcome.bestTime, const Duration(seconds: 15));
+      expect(outcome.delta, const Duration(milliseconds: 400));
+    });
+  });
+
+  group('SharedPrefsBestTimesRepository', () {
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+    });
+
+    test('persists best times independently per board side', () async {
+      final repo = SharedPrefsBestTimesRepository();
+      final now = DateTime.utc(2026, 12, 20, 20, 0);
+
+      expect(await repo.getBestTime(5), isNull);
+
+      final first = await repo.recordResult(
+        GameResult(
+          boardSide: 5,
+          elapsed: const Duration(seconds: 20),
+          completedAt: now,
+        ),
+      );
+      expect(first.isFirstRecord, isTrue);
+      expect(await repo.getBestTime(5), const Duration(seconds: 20));
+      expect(await repo.getBestTime(3), isNull);
+
+      final slower = await repo.recordResult(
+        GameResult(
+          boardSide: 5,
+          elapsed: const Duration(seconds: 22),
+          completedAt: now,
+        ),
+      );
+      expect(slower.isNewRecord, isFalse);
+      expect(await repo.getBestTime(5), const Duration(seconds: 20));
+
+      final faster = await repo.recordResult(
+        GameResult(
+          boardSide: 5,
+          elapsed: const Duration(seconds: 18, milliseconds: 500),
+          completedAt: now,
+        ),
+      );
+      expect(faster.isNewRecord, isTrue);
+      expect(faster.delta, const Duration(milliseconds: -1500));
+      expect(
+        await repo.getBestTime(5),
+        const Duration(seconds: 18, milliseconds: 500),
+      );
+    });
+  });
+}
