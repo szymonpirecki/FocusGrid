@@ -30,7 +30,7 @@
 | `error` | `#EF4444` | Full-screen red blur lockout |
 
 ## Typography & Numerals
-- Primary typeface stack: `Helvetica`, fallback `Helvetica Neue`, `Arial`, `sans-serif` (no external web font fetches).
+- Primary typeface: **Rubik** (weights 400, 500, 600, 700, 800 — bundled in `assets/fonts/` for offline Android/Web rendering + Google Fonts link in `web/index.html`), fallback `system-ui`, `sans-serif`.
 - All numeric readouts (grid cells, target numeral, stopwatch, PB deltas) use `FontFeature.tabularFigures()` to prevent horizontal jitter.
 - Heavy weights (`w800`–`w900`) carry hierarchy without decorative shadows; labels use tracked uppercase (`letterSpacing: 0.8–1.4`).
 

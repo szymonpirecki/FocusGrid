@@ -124,9 +124,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                 'FocusGrid',
                                 style: theme.textTheme.headlineLarge?.copyWith(
                                   fontSize: 34,
-                                  height: 1.05,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: -0.8,
+                                  height: 1.08,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.5,
                                   color: palette.headerInk,
                                 ),
                               ),
@@ -187,11 +187,11 @@ class _HomeScreenState extends State<HomeScreen> {
                                                 ?.copyWith(
                                                   fontSize:
                                                       (constraints.maxWidth *
-                                                              0.068)
-                                                          .clamp(22.0, 27.0),
-                                                  height: 1.15,
-                                                  fontWeight: FontWeight.w900,
-                                                  letterSpacing: -0.5,
+                                                              0.065)
+                                                          .clamp(21.0, 26.0),
+                                                  height: 1.18,
+                                                  fontWeight: FontWeight.w800,
+                                                  letterSpacing: -0.4,
                                                   color: palette.ink,
                                                 ),
                                           ),
@@ -430,14 +430,18 @@ class _SizeCard extends StatelessWidget {
             onTap: onTap,
             borderRadius: borderRadius,
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 15),
-              child: Text(
-                '$side×$side',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w900,
-                  color: selected ? palette.badgeInk : palette.ink,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  '$side×$side',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    height: 1.1,
+                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                    color: selected ? palette.badgeInk : palette.ink,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
               ),
             ),
@@ -492,8 +496,9 @@ class _BestTimeStrip extends StatelessWidget {
                   ? 'Najlepszy czas $boardSide×$boardSide: ${formatElapsed(bestTime!)}'
                   : 'Brak rekordu dla $boardSide×$boardSide',
               style: theme.textTheme.labelLarge?.copyWith(
+                height: 1.2,
                 color: palette.ink,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
@@ -549,9 +554,10 @@ class _WayfindingStartButton extends StatelessWidget {
                   child: Text(
                     'Zagraj',
                     style: theme.textTheme.titleMedium?.copyWith(
+                      height: 1.1,
                       color: palette.onAccent,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 0.4,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.3,
                     ),
                   ),
                 ),

@@ -463,13 +463,13 @@ class _PlayTopBar extends StatelessWidget {
                                   'SZUKASZ:',
                                   style: theme.textTheme.labelMedium?.copyWith(
                                     color: palette.headerBg,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: 0.7,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.5,
                                   ),
                                 ),
                                 const SizedBox(width: 4),
                                 SizedBox(
-                                  width: 22,
+                                  width: 24,
                                   child: Text(
                                     '$expectedNumber',
                                     key: const Key('target_number_value'),
@@ -477,7 +477,7 @@ class _PlayTopBar extends StatelessWidget {
                                     style: theme.textTheme.labelMedium
                                         ?.copyWith(
                                           color: palette.headerBg,
-                                          fontWeight: FontWeight.w900,
+                                          fontWeight: FontWeight.w800,
                                           fontFeatures: const [
                                             FontFeature.tabularFigures(),
                                           ],
@@ -550,8 +550,9 @@ class _GameResultDialog extends StatelessWidget {
                 formatElapsed(normalizedResult),
                 textAlign: TextAlign.center,
                 style: theme.textTheme.displayMedium?.copyWith(
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: -1.0,
+                  height: 1.08,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.6,
                   color: palette.ink,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
@@ -592,7 +593,10 @@ class _GameResultDialog extends StatelessWidget {
                         ),
                         child: Text(
                           '${otherSides[i]}×${otherSides[i]}',
-                          style: const TextStyle(fontWeight: FontWeight.w900),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
                         ),
                       ),
                     ),
@@ -661,9 +665,11 @@ class _PlayAgainButton extends StatelessWidget {
                   child: Text(
                     'Zagraj ponownie ($boardSide×$boardSide)',
                     style: theme.textTheme.titleSmall?.copyWith(
+                      height: 1.1,
                       color: palette.onAccent,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w800,
                       letterSpacing: 0.2,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ),
@@ -709,8 +715,8 @@ class _RecordStatusBanner extends StatelessWidget {
             textAlign: TextAlign.center,
             style: theme.textTheme.labelLarge?.copyWith(
               color: palette.ink,
-              fontWeight: FontWeight.w900,
-              letterSpacing: 0.5,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.4,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
