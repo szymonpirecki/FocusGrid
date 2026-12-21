@@ -21,3 +21,12 @@ String formatDeltaSeconds(Duration delta) {
   final absSeconds = delta.abs().inMilliseconds / 1000.0;
   return '$sign${absSeconds.toStringAsFixed(1)} s';
 }
+
+/// Formats average pace per cell in seconds with two decimal places
+/// (e.g. `0.52 s`).
+String formatAveragePace(Duration elapsed, int cellCount) {
+  final safeDuration = elapsed.isNegative ? Duration.zero : elapsed;
+  if (cellCount <= 0) return '0.00 s';
+  final avgSeconds = (safeDuration.inMilliseconds / 1000.0) / cellCount;
+  return '${avgSeconds.toStringAsFixed(2)} s';
+}

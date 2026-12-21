@@ -12,7 +12,7 @@
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="FocusGrid">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
@@ -25,7 +25,21 @@
     html, body {
       margin: 0;
       padding: 0;
-      background-color: #F5C400;
+      min-height: 100dvh;
+      background-color: #0B0B0B;
+      padding-bottom: env(safe-area-inset-bottom);
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior: none;
+    }
+
+    flt-glass-pane, canvas, button {
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
     }
   </style>
 </head>

@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:ui';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -15,10 +14,15 @@ import '../domain/game_session.dart';
 import '../domain/tap_result.dart';
 import 'widgets/board_grid.dart';
 
-/// Active Schulte table gameplay screen in the Terminal Wayfinding layout:
-/// black top decision band with monumental target number & stopwatch,
-/// yellow field with 2px-bordered grid, and thumb-zone bottom control strip.
+/// Active Schulte table gameplay screen with an intermediate "Tap to start"
+/// ready state over a blurred placeholder board.
+///
+/// The timer stays hidden during gameplay and starts only when the player
+/// reveals the board.
 class PlayScreen extends StatefulWidget {
+  static const Duration readyTapBuffer = Duration(milliseconds: 150);
+  static const Duration clickThroughGuard = Duration(milliseconds: 110);
+
   final int boardSide;
   final Board? initialBoard;
   final ElapsedClock? elapsedClock;
@@ -39,71 +43,106 @@ class PlayScreen extends StatefulWidget {
 }
 
 class _PlayScreenState extends State<PlayScreen> {
+  final FocusNode _keyboardFocusNode = FocusNode();
+
   late int _currentBoardSide;
-  late GameSession _session;
-  final ValueNotifier<Duration> _elapsedNotifier = ValueNotifier<Duration>(
-    Duration.zero,
-  );
-  Timer? _ticker;
+  Board? _pendingInitialBoard;
+  GameSession? _session;
+  Timer? _readyBufferTimer;
+  Timer? _inputGuardTimer;
   Timer? _lockoutTimer;
+  bool _canStartFromReady = false;
+  bool _inputGuardActive = false;
   int? _wrongNumber;
-  Duration? _currentBestTime;
-  int _bestLoadGeneration = 0;
 
   @override
   void initState() {
     super.initState();
     _currentBoardSide = widget.initialBoard?.side ?? widget.boardSide;
-    _startNewSession(board: widget.initialBoard);
+    _pendingInitialBoard = widget.initialBoard;
+    _enterReadyState();
   }
 
   @override
   void dispose() {
-    _ticker?.cancel();
+    _readyBufferTimer?.cancel();
+    _inputGuardTimer?.cancel();
     _lockoutTimer?.cancel();
-    _elapsedNotifier.dispose();
+    _keyboardFocusNode.dispose();
     super.dispose();
   }
 
-  Future<void> _loadBestTime(int side) async {
-    final repo = widget.bestTimesRepository;
-    if (repo == null) return;
-    final generation = ++_bestLoadGeneration;
-    final best = await repo.getBestTime(side);
-    if (!mounted || generation != _bestLoadGeneration) return;
-    setState(() {
-      _currentBestTime = best;
-    });
-  }
+  bool get _isReady => _session == null;
 
-  void _startNewSession({Board? board, int? side}) {
-    _ticker?.cancel();
+  void _enterReadyState({int? side}) {
+    _readyBufferTimer?.cancel();
+    _inputGuardTimer?.cancel();
     _lockoutTimer?.cancel();
 
     if (side != null) {
       _currentBoardSide = side;
+      _pendingInitialBoard = null;
     }
 
-    _session = GameSession(
-      board: board ?? Board(side: _currentBoardSide),
-      elapsedClock: widget.elapsedClock,
-      wallClock: widget.wallClock,
-    );
+    _session = null;
     _wrongNumber = null;
-    _elapsedNotifier.value = _session.elapsed;
-    unawaited(_loadBestTime(_currentBoardSide));
+    _inputGuardActive = false;
+    _canStartFromReady = false;
 
-    _ticker = Timer.periodic(const Duration(milliseconds: 50), (_) {
-      if (!mounted || _session.isFinished) {
-        _ticker?.cancel();
-        return;
-      }
-      _elapsedNotifier.value = _session.elapsed;
+    // Brief buffer prevents an accidental double-tap on "Zagraj" / restart
+    // from skipping the ready screen.
+    _readyBufferTimer = Timer(PlayScreen.readyTapBuffer, () {
+      if (!mounted) return;
+      _canStartFromReady = true;
     });
   }
 
+  void _tryStartFromReady() {
+    if (!_isReady || !_canStartFromReady) return;
+
+    final board = _pendingInitialBoard ?? Board(side: _currentBoardSide);
+    _pendingInitialBoard = null;
+
+    _inputGuardTimer?.cancel();
+    setState(() {
+      _session = GameSession(
+        board: board,
+        elapsedClock: widget.elapsedClock,
+        wallClock: widget.wallClock,
+      );
+      _wrongNumber = null;
+      _inputGuardActive = true;
+    });
+
+    unawaited(HapticFeedback.selectionClick());
+
+    // Prevent click-through onto the cell directly underneath the start tap.
+    _inputGuardTimer = Timer(PlayScreen.clickThroughGuard, () {
+      if (!mounted) return;
+      setState(() {
+        _inputGuardActive = false;
+      });
+    });
+  }
+
+  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+    if (!_isReady || event is! KeyDownEvent) {
+      return KeyEventResult.ignored;
+    }
+
+    if (event.logicalKey == LogicalKeyboardKey.space ||
+        event.logicalKey == LogicalKeyboardKey.enter) {
+      _tryStartFromReady();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
   void _handleCellTap(int value) {
-    final outcome = _session.tap(value);
+    final session = _session;
+    if (session == null || _inputGuardActive) return;
+
+    final outcome = session.tap(value);
 
     switch (outcome) {
       case TapResult.hit:
@@ -113,16 +152,14 @@ class _PlayScreenState extends State<PlayScreen> {
         });
       case TapResult.miss:
         unawaited(HapticFeedback.heavyImpact());
-        _triggerLockout(value);
+        _triggerLockout(session, value);
       case TapResult.finished:
-        _ticker?.cancel();
         _lockoutTimer?.cancel();
-        _elapsedNotifier.value = _session.elapsed;
         unawaited(HapticFeedback.mediumImpact());
         setState(() {
           _wrongNumber = null;
         });
-        final result = _session.result;
+        final result = session.result;
         if (result != null) {
           unawaited(_finishAndShowResult(result));
         }
@@ -131,12 +168,12 @@ class _PlayScreenState extends State<PlayScreen> {
     }
   }
 
-  void _triggerLockout(int value) {
+  void _triggerLockout(GameSession session, int value) {
     _lockoutTimer?.cancel();
     setState(() {
       _wrongNumber = value;
     });
-    _lockoutTimer = Timer(_session.lockoutDuration, () {
+    _lockoutTimer = Timer(session.lockoutDuration, () {
       if (!mounted) return;
       setState(() {
         _wrongNumber = null;
@@ -149,44 +186,45 @@ class _PlayScreenState extends State<PlayScreen> {
       result,
     );
     if (!mounted) return;
-    if (recordOutcome != null) {
-      setState(() {
-        _currentBestTime = recordOutcome.bestTime;
-      });
-    }
 
-    final palette = FocusGridPalette.of(context);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     final nextSide = await showGeneralDialog<int>(
       context: context,
       barrierDismissible: false,
-      barrierColor: palette.barrier,
+      barrierColor: Colors.transparent,
       transitionDuration: reduceMotion
           ? Duration.zero
           : const Duration(milliseconds: 200),
-      pageBuilder: (context, _, _) =>
-          _GameResultDialog(result: result, recordOutcome: recordOutcome),
+      pageBuilder: (context, _, _) => Stack(
+        fit: StackFit.expand,
+        children: [
+          BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+            child: const ColoredBox(color: Color(0x8C111111)),
+          ),
+          Center(
+            child: _GameResultDialog(
+              result: result,
+              recordOutcome: recordOutcome,
+            ),
+          ),
+        ],
+      ),
       transitionBuilder: (context, animation, _, child) {
         if (reduceMotion) return child;
         final curved = CurvedAnimation(
           parent: animation,
           curve: Curves.easeOutCubic,
         );
-        return FadeTransition(
-          opacity: curved,
-          child: ScaleTransition(
-            scale: Tween<double>(begin: 0.94, end: 1.0).animate(curved),
-            child: child,
-          ),
-        );
+        return FadeTransition(opacity: curved, child: child);
       },
     );
 
     if (!mounted) return;
     if (nextSide != null) {
       setState(() {
-        _startNewSession(side: nextSide);
+        _enterReadyState(side: nextSide);
       });
     } else {
       Navigator.of(context).pop();
@@ -196,58 +234,75 @@ class _PlayScreenState extends State<PlayScreen> {
   @override
   Widget build(BuildContext context) {
     final palette = FocusGridPalette.of(context);
-    final expected = _session.expectedNumber;
-    final isLocked = _session.isLocked;
+    final session = _session;
+    final expected = session?.expectedNumber;
+    final isLocked = session?.isLocked ?? false;
+    final isReady = _isReady;
+
+    final boardContent = Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 520),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+          child: Center(
+            child: BoardGrid(
+              side: _currentBoardSide,
+              board: session?.board,
+              expectedNumber: expected,
+              wrongNumber: _wrongNumber,
+              isLocked: isLocked || _inputGuardActive,
+              showFixationDot: !isReady,
+              onCellTap: _handleCellTap,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final playArea = Stack(
+      fit: StackFit.expand,
+      children: [
+        IgnorePointer(
+          ignoring: isReady || isLocked || _inputGuardActive,
+          child: ImageFiltered(
+            enabled: isReady,
+            imageFilter: ImageFilter.blur(sigmaX: 11, sigmaY: 11),
+            child: boardContent,
+          ),
+        ),
+        if (isReady)
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTapUp: (_) => _tryStartFromReady(),
+              child: const Center(child: _ReadyStartBadge()),
+            ),
+          ),
+      ],
+    );
 
     final screen = Scaffold(
       backgroundColor: palette.ground,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _WayfindingHeaderBand(
-            boardSide: _session.board.side,
-            expectedNumber: expected,
-            elapsedListenable: _elapsedNotifier,
-          ),
-          Expanded(
-            child: SafeArea(
-              top: false,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 520),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 16, 14, 16),
-                    child: Column(
-                      children: [
-                        Expanded(
-                          child: Center(
-                            child: BoardGrid(
-                              board: _session.board,
-                              expectedNumber: expected,
-                              wrongNumber: _wrongNumber,
-                              isLocked: isLocked,
-                              onCellTap: _handleCellTap,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        _BottomControlStrip(
-                          bestTime: _currentBestTime,
-                          onMenuTap: () => Navigator.of(context).pop(),
-                          onResetTap: () {
-                            setState(() {
-                              _startNewSession();
-                            });
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+      body: Focus(
+        focusNode: _keyboardFocusNode,
+        autofocus: true,
+        onKeyEvent: _handleKeyEvent,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _PlayTopBar(
+              boardSide: _currentBoardSide,
+              expectedNumber: isReady ? null : expected,
+              onBackTap: () => Navigator.of(context).pop(),
+              onResetTap: () {
+                setState(() {
+                  _enterReadyState();
+                });
+              },
             ),
-          ),
-        ],
+            Expanded(child: SafeArea(top: false, child: playArea)),
+          ],
+        ),
       ),
     );
 
@@ -273,125 +328,18 @@ class _PlayScreenState extends State<PlayScreen> {
   }
 }
 
-class _WayfindingHeaderBand extends StatelessWidget {
+/// Native-feeling black top bar stretching under the status bar.
+/// Remains interactive during the `ready` state.
+class _PlayTopBar extends StatelessWidget {
   final int boardSide;
   final int? expectedNumber;
-  final ValueListenable<Duration> elapsedListenable;
-
-  const _WayfindingHeaderBand({
-    required this.boardSide,
-    required this.expectedNumber,
-    required this.elapsedListenable,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final palette = FocusGridPalette.of(context);
-    final targetDisplay = expectedNumber == null
-        ? '✓'
-        : expectedNumber!.toString().padLeft(2, '0');
-
-    return ColoredBox(
-      color: palette.headerBg,
-      child: SafeArea(
-        bottom: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: palette.headerAccent,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            'SZUKASZ · $boardSide×$boardSide',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: palette.headerBg,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 0.9,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          targetDisplay,
-                          style: theme.textTheme.displayMedium?.copyWith(
-                            color: palette.headerInk,
-                            fontWeight: FontWeight.w900,
-                            height: 1.0,
-                            letterSpacing: -1.0,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'CZAS',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: palette.headerMuted,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 1.2,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      ValueListenableBuilder<Duration>(
-                        valueListenable: elapsedListenable,
-                        builder: (context, elapsed, _) {
-                          return Text(
-                            formatElapsed(elapsed),
-                            style: theme.textTheme.headlineMedium?.copyWith(
-                              color: palette.headerAccent,
-                              fontWeight: FontWeight.w900,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _BottomControlStrip extends StatelessWidget {
-  final Duration? bestTime;
-  final VoidCallback onMenuTap;
+  final VoidCallback onBackTap;
   final VoidCallback onResetTap;
 
-  const _BottomControlStrip({
-    required this.bestTime,
-    required this.onMenuTap,
+  const _PlayTopBar({
+    required this.boardSide,
+    required this.expectedNumber,
+    required this.onBackTap,
     required this.onResetTap,
   });
 
@@ -400,58 +348,126 @@ class _BottomControlStrip extends StatelessWidget {
     final theme = Theme.of(context);
     final palette = FocusGridPalette.of(context);
 
-    return Container(
-      padding: const EdgeInsets.only(top: 10),
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: palette.border, width: 2)),
+    return ColoredBox(
+      color: palette.headerBg,
+      child: SafeArea(
+        bottom: false,
+        child: SizedBox(
+          height: 56,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Row(
+              children: [
+                IconButton(
+                  tooltip: 'Menu główne',
+                  onPressed: onBackTap,
+                  color: palette.headerInk,
+                  icon: const Icon(Icons.arrow_back_rounded),
+                ),
+                Expanded(
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '$boardSide×$boardSide',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: palette.headerInk,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.4,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      if (expectedNumber != null) ...[
+                        const SizedBox(width: 10),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: palette.headerAccent,
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: Text(
+                            'SZUKASZ: $expectedNumber',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: palette.headerBg,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.7,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Nowa plansza',
+                  onPressed: onResetTap,
+                  color: palette.headerInk,
+                  icon: const Icon(Icons.refresh_rounded),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
-      child: Row(
-        children: [
-          TextButton.icon(
-            onPressed: onMenuTap,
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-              foregroundColor: palette.ink,
-            ),
-            icon: const Icon(Icons.arrow_back_rounded, size: 18),
-            label: Text(
-              'MENU',
-              style: theme.textTheme.labelLarge?.copyWith(
-                fontWeight: FontWeight.w900,
-                letterSpacing: 0.6,
-                color: palette.ink,
+    );
+  }
+}
+
+/// High-contrast flat badge centered over the blurred placeholder grid.
+class _ReadyStartBadge extends StatelessWidget {
+  const _ReadyStartBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = FocusGridPalette.of(context);
+
+    return Semantics(
+      button: true,
+      label: 'Start. Dotknij w dowolnym miejscu, aby rozpocząć grę.',
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 20),
+        decoration: BoxDecoration(
+          color: palette.card,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: palette.border, width: 2),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+              decoration: BoxDecoration(
+                color: palette.badgeBg,
+                borderRadius: BorderRadius.circular(5),
+              ),
+              child: Text(
+                'START',
+                style: theme.textTheme.titleLarge?.copyWith(
+                  color: palette.badgeInk,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 2.0,
+                ),
               ),
             ),
-          ),
-          Expanded(
-            child: Text(
-              bestTime != null ? 'PB ${formatElapsed(bestTime!)}' : 'FOCUSGRID',
+            const SizedBox(height: 10),
+            Text(
+              'Dotknij w dowolnym miejscu',
               textAlign: TextAlign.center,
-              style: theme.textTheme.labelMedium?.copyWith(
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.8,
-                color: palette.inkMuted,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-          ),
-          TextButton.icon(
-            onPressed: onResetTap,
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-              foregroundColor: palette.ink,
-            ),
-            icon: const Icon(Icons.refresh_rounded, size: 18),
-            label: Text(
-              'NOWA',
-              style: theme.textTheme.labelLarge?.copyWith(
-                fontWeight: FontWeight.w900,
-                letterSpacing: 0.6,
+              style: theme.textTheme.bodyMedium?.copyWith(
                 color: palette.ink,
+                fontWeight: FontWeight.w700,
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -471,98 +487,148 @@ class _GameResultDialog extends StatelessWidget {
         .where((side) => side != result.boardSide)
         .take(3)
         .toList();
+    final avgPace = formatAveragePace(
+      result.elapsed,
+      result.boardSide * result.boardSide,
+    );
 
     return Dialog(
       backgroundColor: palette.card,
       surfaceTintColor: Colors.transparent,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         side: BorderSide(color: palette.border, width: 2),
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 360),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Black departure-board result header.
-            ColoredBox(
-              color: palette.headerBg,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 26, 24, 22),
-                child: Column(
-                  children: [
-                    Text(
-                      formatElapsed(result.elapsed),
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.displayMedium?.copyWith(
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: -1.0,
-                        color: palette.headerAccent,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                    if (recordOutcome != null) ...[
-                      const SizedBox(height: 10),
-                      _RecordStatusBanner(outcome: recordOutcome!),
-                    ],
-                  ],
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 28, 22, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                formatElapsed(result.elapsed),
+                textAlign: TextAlign.center,
+                style: theme.textTheme.displayMedium?.copyWith(
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: -1.0,
+                  color: palette.ink,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+              const SizedBox(height: 12),
+              if (recordOutcome != null) ...[
+                _RecordStatusBanner(outcome: recordOutcome!),
+                const SizedBox(height: 8),
+              ],
+              Text(
+                'Średnio: $avgPace / liczbę',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: palette.inkMuted,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+              const SizedBox(height: 24),
+              _PlayAgainButton(
+                boardSide: result.boardSide,
+                onPressed: () => Navigator.of(context).pop(result.boardSide),
+              ),
+              const SizedBox(height: 12),
+              Row(
                 children: [
-                  FilledButton.icon(
-                    onPressed: () =>
-                        Navigator.of(context).pop(result.boardSide),
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 15),
-                    ),
-                    icon: const Icon(Icons.replay_rounded),
-                    label: Text(
-                      'Zagraj ponownie (${result.boardSide}×${result.boardSide})',
-                      style: const TextStyle(fontWeight: FontWeight.w800),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      for (var i = 0; i < otherSides.length; i++) ...[
-                        if (i > 0) const SizedBox(width: 8),
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: () =>
-                                Navigator.of(context).pop(otherSides[i]),
-                            style: OutlinedButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                            ),
-                            child: Text(
-                              '${otherSides[i]}×${otherSides[i]}',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                          ),
+                  for (var i = 0; i < otherSides.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () =>
+                            Navigator.of(context).pop(otherSides[i]),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
                         ),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: const Text(
-                      'Menu główne',
-                      style: TextStyle(fontWeight: FontWeight.w700),
+                        child: Text(
+                          '${otherSides[i]}×${otherSides[i]}',
+                          style: const TextStyle(fontWeight: FontWeight.w900),
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text(
+                  'Menu główne',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Primary restart CTA matching HomeScreen's black button + yellow square icon.
+class _PlayAgainButton extends StatelessWidget {
+  final int boardSide;
+  final VoidCallback onPressed;
+
+  const _PlayAgainButton({required this.boardSide, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = FocusGridPalette.of(context);
+    final borderRadius = BorderRadius.circular(8);
+
+    return Semantics(
+      button: true,
+      label: 'Zagraj ponownie ($boardSide×$boardSide)',
+      child: Material(
+        color: palette.accent,
+        borderRadius: borderRadius,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: borderRadius,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            child: Row(
+              children: [
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color: palette.ground,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(
+                    Icons.refresh_rounded,
+                    size: 19,
+                    color: palette.ink,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Zagraj ponownie ($boardSide×$boardSide)',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: palette.onAccent,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.2,
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -581,37 +647,26 @@ class _RecordStatusBanner extends StatelessWidget {
 
     if (outcome.isNewRecord) {
       final label = outcome.isFirstRecord
-          ? 'Pierwszy rekord!'
-          : 'Nowy rekord! (${formatDeltaSeconds(outcome.delta!)})';
+          ? '★ NOWY REKORD!'
+          : '★ NOWY REKORD! (${formatDeltaSeconds(outcome.delta!)})';
 
       return Center(
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
           decoration: BoxDecoration(
-            color: palette.headerAccent,
+            color: palette.ground,
             borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: palette.border, width: 2),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.emoji_events_rounded,
-                size: 16,
-                color: palette.headerBg,
-              ),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  label,
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: palette.headerBg,
-                    fontWeight: FontWeight.w900,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ),
-            ],
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: palette.ink,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 0.5,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
           ),
         ),
       );
@@ -626,8 +681,8 @@ class _RecordStatusBanner extends StatelessWidget {
       text,
       textAlign: TextAlign.center,
       style: theme.textTheme.bodyMedium?.copyWith(
-        color: palette.headerMuted,
-        fontWeight: FontWeight.w600,
+        color: palette.ink,
+        fontWeight: FontWeight.w700,
         fontFeatures: const [FontFeature.tabularFigures()],
       ),
     );

@@ -5,44 +5,59 @@ import '../../domain/board.dart';
 
 /// Responsive square grid displaying all cells of a Schulte [Board]
 /// in the high-contrast Terminal Wayfinding signage grammar.
+///
+/// When [board] is `null`, renders blank placeholder tiles of size [side]×[side]
+/// so the upcoming board layout cannot be peeked before the player starts.
 class BoardGrid extends StatelessWidget {
-  final Board board;
+  final int side;
+  final Board? board;
   final int? expectedNumber;
   final int? wrongNumber;
   final bool isLocked;
+  final bool showFixationDot;
   final ValueChanged<int> onCellTap;
 
   const BoardGrid({
     super.key,
+    required this.side,
     required this.board,
     required this.expectedNumber,
     required this.wrongNumber,
     required this.isLocked,
     required this.onCellTap,
+    this.showFixationDot = true,
   });
 
   @override
   Widget build(BuildContext context) {
     final palette = FocusGridPalette.of(context);
-    final spacing = board.side >= 6 ? 5.0 : 6.0;
+    final effectiveSide = board?.side ?? side;
+    final totalCells = effectiveSide * effectiveSide;
+    final spacing = effectiveSide >= 6 ? 5.0 : 6.0;
+    final isEvenBoard = effectiveSide.isEven;
 
     final grid = GridView.builder(
       physics: const NeverScrollableScrollPhysics(),
       padding: EdgeInsets.zero,
-      itemCount: board.size,
+      itemCount: totalCells,
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: board.side,
+        crossAxisCount: effectiveSide,
         crossAxisSpacing: spacing,
         mainAxisSpacing: spacing,
       ),
       itemBuilder: (context, index) {
-        final value = board.values[index];
+        final activeBoard = board;
+        if (activeBoard == null) {
+          return _PlaceholderCell(boardSide: effectiveSide);
+        }
+
+        final value = activeBoard.values[index];
         final isFound = expectedNumber == null || value < expectedNumber!;
         final isWrong = wrongNumber == value;
 
         return _BoardCell(
           value: value,
-          boardSide: board.side,
+          boardSide: effectiveSide,
           isFound: isFound,
           isWrong: isWrong,
           isLocked: isLocked,
@@ -56,17 +71,18 @@ class BoardGrid extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          IgnorePointer(ignoring: isLocked, child: grid),
-          // Crisp central fixation point supporting peripheral-vision training.
-          if (!isLocked)
+          IgnorePointer(ignoring: isLocked || board == null, child: grid),
+          // Solid opaque fixation dot at the exact 4-cell intersection on even
+          // boards (4x4, 6x6). Odd boards keep the center numeral unobstructed.
+          if (showFixationDot && !isLocked && isEvenBoard && board != null)
             IgnorePointer(
               child: ExcludeSemantics(
                 child: Center(
                   child: Container(
-                    width: 8,
-                    height: 8,
+                    width: 5,
+                    height: 5,
                     decoration: BoxDecoration(
-                      color: palette.ink.withAlpha(140),
+                      color: palette.ink,
                       shape: BoxShape.circle,
                     ),
                   ),
@@ -74,6 +90,26 @@ class BoardGrid extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+class _PlaceholderCell extends StatelessWidget {
+  final int boardSide;
+
+  const _PlaceholderCell({required this.boardSide});
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = FocusGridPalette.of(context);
+    final radius = boardSide >= 6 ? 5.0 : 6.0;
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: palette.card,
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: palette.border, width: 2),
       ),
     );
   }

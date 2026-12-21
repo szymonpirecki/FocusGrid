@@ -22,4 +22,12 @@ void main() {
     expect(formatDeltaSeconds(const Duration(milliseconds: -600)), '-0.6 s');
     expect(formatDeltaSeconds(const Duration(milliseconds: 400)), '+0.4 s');
   });
+
+  test('formatAveragePace formats seconds per cell with two decimals', () {
+    expect(formatAveragePace(const Duration(seconds: 8), 16), '0.50 s');
+    expect(
+      formatAveragePace(const Duration(seconds: 2, milliseconds: 900), 9),
+      '0.32 s',
+    );
+  });
 }
