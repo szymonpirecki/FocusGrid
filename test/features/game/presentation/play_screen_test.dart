@@ -37,7 +37,7 @@ void main() {
       // and top bar buttons remain interactive.
       expect(find.text('START'), findsOneWidget);
       expect(find.text('2×2'), findsOneWidget);
-      expect(find.text('SZUKASZ: 1'), findsNothing);
+      expect(find.text('SZUKASZ:'), findsNothing);
       expect(_cellText('1'), findsNothing);
 
       // Immediate double-tap before 150ms buffer is ignored.
@@ -50,7 +50,11 @@ void main() {
 
       await _startFromReady(tester);
       expect(find.text('START'), findsNothing);
-      expect(find.text('SZUKASZ: 1'), findsOneWidget);
+      expect(find.text('SZUKASZ:'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('target_number_value'))).data,
+        '1',
+      );
       expect(_cellText('1'), findsOneWidget);
 
       ImageFiltered findLockoutBlur() =>
@@ -113,13 +117,16 @@ void main() {
     await _startFromReady(tester);
     await tester.tap(_cellText('1'));
     await tester.pump();
-    expect(find.text('SZUKASZ: 2'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('target_number_value'))).data,
+      '2',
+    );
 
     await tester.tap(find.byIcon(Icons.refresh_rounded));
     await tester.pump();
 
     expect(find.text('START'), findsOneWidget);
-    expect(find.text('SZUKASZ: 2'), findsNothing);
+    expect(find.text('SZUKASZ:'), findsNothing);
 
     await tester.pump(PlayScreen.readyTapBuffer);
   });

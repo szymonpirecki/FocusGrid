@@ -135,14 +135,15 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 480),
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 20,
-                              vertical: 28,
-                            ),
+                            padding: const EdgeInsets.fromLTRB(20, 28, 20, 28),
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
+                                Center(
+                                  child: _BoardMiniPreview(side: _selectedSide),
+                                ),
+                                const SizedBox(height: 24),
                                 Text(
                                   'Znajdź liczby 1–${_selectedSide * _selectedSide}',
                                   style: theme.textTheme.headlineMedium
@@ -214,6 +215,74 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Compact square preview of the selected grid size shown above the title.
+///
+/// Uses flat white mini-tiles with 2px black borders and an opaque black
+/// fixation dot (at the 4-cell intersection on even boards, and centered
+/// inside the middle tile on odd boards).
+class _BoardMiniPreview extends StatelessWidget {
+  final int side;
+
+  const _BoardMiniPreview({required this.side});
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = FocusGridPalette.of(context);
+    final gap = switch (side) {
+      <= 3 => 5.0,
+      4 => 4.0,
+      5 => 3.0,
+      _ => 2.5,
+    };
+    final radius = switch (side) {
+      <= 3 => 5.0,
+      4 => 4.0,
+      5 => 3.0,
+      _ => 2.5,
+    };
+
+    return ExcludeSemantics(
+      child: SizedBox.square(
+        dimension: 120,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            GridView.builder(
+              physics: const NeverScrollableScrollPhysics(),
+              padding: EdgeInsets.zero,
+              itemCount: side * side,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: side,
+                crossAxisSpacing: gap,
+                mainAxisSpacing: gap,
+              ),
+              itemBuilder: (context, index) {
+                return DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: palette.card,
+                    borderRadius: BorderRadius.circular(radius),
+                    border: Border.all(color: palette.border, width: 2),
+                  ),
+                );
+              },
+            ),
+            Center(
+              child: Container(
+                width: 5,
+                height: 5,
+                decoration: BoxDecoration(
+                  color: palette.ink,
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

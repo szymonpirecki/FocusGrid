@@ -380,23 +380,46 @@ class _PlayTopBar extends StatelessWidget {
                       ),
                       if (expectedNumber != null) ...[
                         const SizedBox(width: 10),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: palette.headerAccent,
-                            borderRadius: BorderRadius.circular(5),
-                          ),
-                          child: Text(
-                            'SZUKASZ: $expectedNumber',
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: palette.headerBg,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 0.7,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
+                        Semantics(
+                          label: 'Szukasz: $expectedNumber',
+                          excludeSemantics: true,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: palette.headerAccent,
+                              borderRadius: BorderRadius.circular(5),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  'SZUKASZ:',
+                                  style: theme.textTheme.labelMedium?.copyWith(
+                                    color: palette.headerBg,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 0.7,
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                SizedBox(
+                                  width: 22,
+                                  child: Text(
+                                    '$expectedNumber',
+                                    key: const Key('target_number_value'),
+                                    textAlign: TextAlign.right,
+                                    style: theme.textTheme.labelMedium
+                                        ?.copyWith(
+                                          color: palette.headerBg,
+                                          fontWeight: FontWeight.w900,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                        ),
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -487,8 +510,9 @@ class _GameResultDialog extends StatelessWidget {
         .where((side) => side != result.boardSide)
         .take(3)
         .toList();
+    final normalizedResult = normalizeToDeciseconds(result.elapsed);
     final avgPace = formatAveragePace(
-      result.elapsed,
+      normalizedResult,
       result.boardSide * result.boardSide,
     );
 
@@ -509,7 +533,7 @@ class _GameResultDialog extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                formatElapsed(result.elapsed),
+                formatElapsed(normalizedResult),
                 textAlign: TextAlign.center,
                 style: theme.textTheme.displayMedium?.copyWith(
                   fontWeight: FontWeight.w900,
@@ -520,7 +544,10 @@ class _GameResultDialog extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               if (recordOutcome != null) ...[
-                _RecordStatusBanner(outcome: recordOutcome!),
+                _RecordStatusBanner(
+                  elapsed: normalizedResult,
+                  outcome: recordOutcome!,
+                ),
                 const SizedBox(height: 8),
               ],
               Text(
@@ -636,9 +663,10 @@ class _PlayAgainButton extends StatelessWidget {
 }
 
 class _RecordStatusBanner extends StatelessWidget {
+  final Duration elapsed;
   final RecordOutcome outcome;
 
-  const _RecordStatusBanner({required this.outcome});
+  const _RecordStatusBanner({required this.elapsed, required this.outcome});
 
   @override
   Widget build(BuildContext context) {
@@ -646,9 +674,13 @@ class _RecordStatusBanner extends StatelessWidget {
     final palette = FocusGridPalette.of(context);
 
     if (outcome.isNewRecord) {
-      final label = outcome.isFirstRecord
+      final previousBest = outcome.previousBest;
+      final displayDelta = previousBest == null
+          ? null
+          : elapsed - normalizeToDeciseconds(previousBest);
+      final label = displayDelta == null || displayDelta == Duration.zero
           ? '★ NOWY REKORD!'
-          : '★ NOWY REKORD! (${formatDeltaSeconds(outcome.delta!)})';
+          : '★ NOWY REKORD! (${formatDeltaSeconds(displayDelta)})';
 
       return Center(
         child: Container(
@@ -672,10 +704,11 @@ class _RecordStatusBanner extends StatelessWidget {
       );
     }
 
-    final delta = outcome.delta ?? Duration.zero;
-    final text = delta == Duration.zero
-        ? 'Wyrównany rekord (${formatElapsed(outcome.bestTime)})'
-        : '${formatDeltaSeconds(delta)} do rekordu (${formatElapsed(outcome.bestTime)})';
+    final normalizedBest = normalizeToDeciseconds(outcome.bestTime);
+    final delta = elapsed - normalizedBest;
+    final text = delta <= Duration.zero
+        ? 'Wyrównany rekord (${formatElapsed(normalizedBest)})'
+        : '${formatDeltaSeconds(delta)} do rekordu (${formatElapsed(normalizedBest)})';
 
     return Text(
       text,

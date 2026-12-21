@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:focus_grid/features/game/presentation/play_screen.dart';
 import 'package:focus_grid/features/stats/data/in_memory_best_times_repository.dart';
 import 'package:focus_grid/main.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets(
@@ -21,13 +22,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Najlepszy czas 3×3: 00:08.2'), findsOneWidget);
 
+      await tester.ensureVisible(find.text('Zagraj'));
       await tester.tap(find.text('Zagraj'));
       await tester.pumpAndSettle();
 
       // Enters ready state first without revealing board numbers.
       expect(find.text('3×3'), findsOneWidget);
       expect(find.text('START'), findsOneWidget);
-      expect(find.text('SZUKASZ: 1'), findsNothing);
+      expect(find.text('SZUKASZ:'), findsNothing);
       expect(find.text('9'), findsNothing);
 
       // After ready buffer, tapping reveals the board.
@@ -36,7 +38,11 @@ void main() {
       await tester.pump(PlayScreen.clickThroughGuard);
 
       expect(find.text('START'), findsNothing);
-      expect(find.text('SZUKASZ: 1'), findsOneWidget);
+      expect(find.text('SZUKASZ:'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('target_number_value'))).data,
+        '1',
+      );
       expect(find.text('9'), findsOneWidget);
     },
   );
