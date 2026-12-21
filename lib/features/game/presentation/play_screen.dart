@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/duration_formatter.dart';
+import '../../../core/utils/web_modal_backdrop.dart';
 import '../../stats/domain/best_times_repository.dart';
 import '../../stats/domain/record_outcome.dart';
 import '../domain/board.dart';
@@ -69,6 +70,7 @@ class _PlayScreenState extends State<PlayScreen> {
     _inputGuardTimer?.cancel();
     _lockoutTimer?.cancel();
     _keyboardFocusNode.dispose();
+    setWebModalOpen(false);
     super.dispose();
   }
 
@@ -189,37 +191,43 @@ class _PlayScreenState extends State<PlayScreen> {
 
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
-    final nextSide = await showGeneralDialog<int>(
-      context: context,
-      barrierDismissible: false,
-      barrierColor: Colors.transparent,
-      transitionDuration: reduceMotion
-          ? Duration.zero
-          : const Duration(milliseconds: 200),
-      pageBuilder: (context, _, _) => Stack(
-        fit: StackFit.expand,
-        children: [
-          BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-            child: const ColoredBox(color: Color(0x8C111111)),
-          ),
-          Center(
-            child: _GameResultDialog(
-              result: result,
-              recordOutcome: recordOutcome,
+    setWebModalOpen(true);
+    int? nextSide;
+    try {
+      nextSide = await showGeneralDialog<int>(
+        context: context,
+        barrierDismissible: false,
+        barrierColor: Colors.transparent,
+        transitionDuration: reduceMotion
+            ? Duration.zero
+            : const Duration(milliseconds: 200),
+        pageBuilder: (context, _, _) => Stack(
+          fit: StackFit.expand,
+          children: [
+            BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+              child: const ColoredBox(color: Color(0xEB181818)),
             ),
-          ),
-        ],
-      ),
-      transitionBuilder: (context, animation, _, child) {
-        if (reduceMotion) return child;
-        final curved = CurvedAnimation(
-          parent: animation,
-          curve: Curves.easeOutCubic,
-        );
-        return FadeTransition(opacity: curved, child: child);
-      },
-    );
+            Center(
+              child: _GameResultDialog(
+                result: result,
+                recordOutcome: recordOutcome,
+              ),
+            ),
+          ],
+        ),
+        transitionBuilder: (context, animation, _, child) {
+          if (reduceMotion) return child;
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+          );
+          return FadeTransition(opacity: curved, child: child);
+        },
+      );
+    } finally {
+      setWebModalOpen(false);
+    }
 
     if (!mounted) return;
     if (nextSide != null) {

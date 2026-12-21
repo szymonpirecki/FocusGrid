@@ -22,12 +22,11 @@
   <link rel="manifest" href="manifest.json">
   <style>
     /* Split top/bottom ground so iOS Safari samples black for the status bar
-       and yellow for the bottom bar / safe-area without a fixed theme-color
-       overriding both edges. */
+       and yellow for the bottom bar when no modal is open. */
     html {
       margin: 0;
       padding: 0;
-      min-height: 100dvh;
+      min-height: 100lvh;
       background: linear-gradient(
         to bottom,
         #0B0B0B 0%,
@@ -41,9 +40,8 @@
     body {
       margin: 0;
       padding: 0;
-      min-height: 100dvh;
+      min-height: 100lvh;
       background-color: #F5C400;
-      padding-bottom: env(safe-area-inset-bottom);
       font-family: Helvetica, 'Helvetica Neue', Arial, sans-serif;
       touch-action: manipulation;
       user-select: none;
@@ -64,6 +62,17 @@
       z-index: 0;
     }
 
+    /* Synchronize top status bar and bottom Safari bar with the dimmed modal backdrop. */
+    html.modal-open,
+    body.modal-open {
+      background: #181818;
+      background-color: #181818;
+    }
+
+    body.modal-open::before {
+      background-color: #181818;
+    }
+
     button, input {
       font-family: inherit;
     }
@@ -75,6 +84,28 @@
       -webkit-tap-highlight-color: transparent;
     }
   </style>
+  <script>
+    window.focusGridSetModalOpen = function (isOpen) {
+      var root = document.documentElement;
+      var body = document.body;
+      var meta = document.querySelector('meta[name="theme-color"]');
+
+      if (isOpen) {
+        root.classList.add('modal-open');
+        if (body) body.classList.add('modal-open');
+        if (!meta) {
+          meta = document.createElement('meta');
+          meta.setAttribute('name', 'theme-color');
+          document.head.appendChild(meta);
+        }
+        meta.setAttribute('content', '#181818');
+      } else {
+        root.classList.remove('modal-open');
+        if (body) body.classList.remove('modal-open');
+        if (meta) meta.remove();
+      }
+    };
+  </script>
 </head>
 <body>
   <script src="flutter_bootstrap.js" async></script>
