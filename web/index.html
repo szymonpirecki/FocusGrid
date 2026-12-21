@@ -6,13 +6,13 @@
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="FocusGrid — Tablica Schultego do treningu koncentracji.">
-  <meta name="theme-color" content="#0B0B0B">
+  <meta name="theme-color" content="#F5C400">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="FocusGrid">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
@@ -25,35 +25,17 @@
   <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="manifest" href="manifest.json">
   <style>
-    /* Split top/bottom ground: pure black under the iOS status bar, yellow at the bottom. */
-    html {
-      margin: 0;
-      padding: 0;
-      min-height: 100lvh;
-      background-color: #0B0B0B;
-      background-image: linear-gradient(
-        to bottom,
-        #0B0B0B 0%,
-        #0B0B0B 35%,
-        #F5C400 35%,
-        #F5C400 100%
-      );
-      font-family: 'Rubik', system-ui, -apple-system, sans-serif;
-    }
-
+    /* Unified wayfinding yellow ground for iOS Safari top and bottom chrome. */
+    html,
     body {
       margin: 0;
       padding: 0;
       min-height: 100lvh;
-      background-color: transparent;
-      background-image: linear-gradient(
-        to bottom,
-        #0B0B0B 0%,
-        #0B0B0B 35%,
-        #F5C400 35%,
-        #F5C400 100%
-      );
+      background-color: #F5C400;
       font-family: 'Rubik', system-ui, -apple-system, sans-serif;
+    }
+
+    body {
       touch-action: manipulation;
       user-select: none;
       -webkit-user-select: none;
@@ -61,54 +43,16 @@
       overscroll-behavior: none;
     }
 
-    body::before {
-      content: "";
-      position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      height: env(safe-area-inset-top);
-      background-color: #0B0B0B;
-      pointer-events: none;
-      z-index: 0;
-    }
-
     @media (prefers-color-scheme: dark) {
-      html {
-        background-color: #F5C400;
-        background-image: linear-gradient(
-          to bottom,
-          #F5C400 0%,
-          #F5C400 35%,
-          #111111 35%,
-          #111111 100%
-        );
-      }
-
+      html,
       body {
-        background-color: transparent;
-        background-image: linear-gradient(
-          to bottom,
-          #F5C400 0%,
-          #F5C400 35%,
-          #111111 35%,
-          #111111 100%
-        );
-      }
-
-      body::before {
-        background-color: #F5C400;
+        background-color: #111111;
       }
     }
 
     /* Synchronize top status bar and bottom Safari bar with the dimmed modal backdrop. */
     html.modal-open,
     body.modal-open {
-      background-image: none;
-      background-color: #181818;
-    }
-
-    body.modal-open::before {
       background-color: #181818;
     }
 
@@ -128,7 +72,7 @@
       var darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
 
       function defaultThemeColor() {
-        return darkQuery.matches ? '#F5C400' : '#0B0B0B';
+        return darkQuery.matches ? '#111111' : '#F5C400';
       }
 
       function setThemeColor(color) {

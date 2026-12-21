@@ -70,8 +70,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final theme = Theme.of(context);
     final palette = FocusGridPalette.of(context);
     final screenHeight = MediaQuery.sizeOf(context).height;
-    final headerTopPad = (screenHeight * 0.045).clamp(24.0, 42.0);
-    final headerBottomPad = (screenHeight * 0.036).clamp(24.0, 34.0);
+    final headerVertPad = (screenHeight * 0.032).clamp(20.0, 30.0);
     final bestTime = _bestTimes[_selectedSide];
 
     return Scaffold(
@@ -79,55 +78,60 @@ class _HomeScreenState extends State<HomeScreen> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Full-bleed solid black sign hero header band extending cleanly
-          // under the status bar to y = 0.
-          ColoredBox(
-            color: palette.headerBg,
-            child: SafeArea(
-              bottom: false,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 480),
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      20,
-                      headerTopPad,
-                      20,
-                      headerBottomPad,
+          // Wayfinding sign header card framed cleanly on the yellow ground
+          // below the iOS status bar (avoids Safari's single theme-color seam).
+          SafeArea(
+            bottom: false,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: palette.headerBg,
+                      borderRadius: BorderRadius.circular(10),
                     ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        const _WayfindingGridPictogram(),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                'FocusGrid',
-                                style: theme.textTheme.headlineLarge?.copyWith(
-                                  fontSize: 34,
-                                  height: 1.08,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -0.5,
-                                  color: palette.headerInk,
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: headerVertPad,
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          const _WayfindingGridPictogram(),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  'FocusGrid',
+                                  style: theme.textTheme.headlineLarge
+                                      ?.copyWith(
+                                        fontSize: 34,
+                                        height: 1.08,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: -0.5,
+                                        color: palette.headerInk,
+                                      ),
                                 ),
-                              ),
-                              const SizedBox(height: 5),
-                              Text(
-                                'TABLICA SCHULTEGO · TRENING WZROKU',
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  letterSpacing: 1.15,
-                                  fontWeight: FontWeight.w700,
-                                  color: palette.headerMuted,
+                                const SizedBox(height: 5),
+                                Text(
+                                  'TABLICA SCHULTEGO · TRENING WZROKU',
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    letterSpacing: 1.15,
+                                    fontWeight: FontWeight.w700,
+                                    color: palette.headerMuted,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),

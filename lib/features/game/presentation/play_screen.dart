@@ -412,10 +412,10 @@ class _PlayTopBar extends StatelessWidget {
     final theme = Theme.of(context);
     final palette = FocusGridPalette.of(context);
 
-    return ColoredBox(
-      color: palette.headerBg,
-      child: SafeArea(
-        bottom: false,
+    return SafeArea(
+      bottom: false,
+      child: ColoredBox(
+        color: palette.headerBg,
         child: SizedBox(
           height: 56,
           child: Padding(
