@@ -6,6 +6,7 @@
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="FocusGrid — Tablica Schultego do treningu koncentracji.">
+  <meta name="theme-color" content="#0B0B0B">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 
   <!-- iOS meta tags & icons -->
@@ -21,8 +22,7 @@
   <title>FocusGrid</title>
   <link rel="manifest" href="manifest.json">
   <style>
-    /* Split top/bottom ground so iOS Safari samples black for the status bar
-       and yellow for the bottom bar when no modal is open. */
+    /* Split top/bottom ground: black under the iOS status bar, yellow at the bottom. */
     html {
       margin: 0;
       padding: 0;
@@ -105,26 +105,47 @@
     }
   </style>
   <script>
-    window.focusGridSetModalOpen = function (isOpen) {
-      var root = document.documentElement;
-      var body = document.body;
-      var meta = document.querySelector('meta[name="theme-color"]');
+    (function () {
+      var darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
 
-      if (isOpen) {
-        root.classList.add('modal-open');
-        if (body) body.classList.add('modal-open');
+      function defaultThemeColor() {
+        return darkQuery.matches ? '#F5C400' : '#0B0B0B';
+      }
+
+      function setThemeColor(color) {
+        var meta = document.querySelector('meta[name="theme-color"]');
         if (!meta) {
           meta = document.createElement('meta');
           meta.setAttribute('name', 'theme-color');
           document.head.appendChild(meta);
         }
-        meta.setAttribute('content', '#181818');
-      } else {
-        root.classList.remove('modal-open');
-        if (body) body.classList.remove('modal-open');
-        if (meta) meta.remove();
+        meta.setAttribute('content', color);
       }
-    };
+
+      setThemeColor(defaultThemeColor());
+      if (darkQuery.addEventListener) {
+        darkQuery.addEventListener('change', function () {
+          if (!document.documentElement.classList.contains('modal-open')) {
+            setThemeColor(defaultThemeColor());
+          }
+        });
+      }
+
+      window.focusGridSetModalOpen = function (isOpen) {
+        var root = document.documentElement;
+        var body = document.body;
+
+        if (isOpen) {
+          root.classList.add('modal-open');
+          if (body) body.classList.add('modal-open');
+          setThemeColor('#181818');
+        } else {
+          root.classList.remove('modal-open');
+          if (body) body.classList.remove('modal-open');
+          setThemeColor(defaultThemeColor());
+        }
+      };
+    })();
   </script>
 </head>
 <body>
