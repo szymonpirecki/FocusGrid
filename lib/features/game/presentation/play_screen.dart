@@ -239,46 +239,99 @@ class _PlayScreenState extends State<PlayScreen> {
     final isLocked = session?.isLocked ?? false;
     final isReady = _isReady;
 
-    final boardContent = Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 520),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
-          child: Center(
-            child: BoardGrid(
-              side: _currentBoardSide,
-              board: session?.board,
-              expectedNumber: expected,
-              wrongNumber: _wrongNumber,
-              isLocked: isLocked || _inputGuardActive,
-              showFixationDot: !isReady,
-              onCellTap: _handleCellTap,
-            ),
-          ),
-        ),
-      ),
-    );
+    final playArea = LayoutBuilder(
+      builder: (context, constraints) {
+        final startFontSize = (constraints.maxWidth * 0.12).clamp(40.0, 56.0);
 
-    final playArea = Stack(
-      fit: StackFit.expand,
-      children: [
-        IgnorePointer(
-          ignoring: isReady || isLocked || _inputGuardActive,
-          child: ImageFiltered(
-            enabled: isReady,
-            imageFilter: ImageFilter.blur(sigmaX: 11, sigmaY: 11),
-            child: boardContent,
-          ),
-        ),
-        if (isReady)
-          Positioned.fill(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTapUp: (_) => _tryStartFromReady(),
-              child: const Center(child: _ReadyStartBadge()),
+        final boardStack = Stack(
+          alignment: Alignment.center,
+          children: [
+            IgnorePointer(
+              ignoring: isReady || isLocked || _inputGuardActive,
+              child: ImageFiltered(
+                enabled: isReady,
+                imageFilter: ImageFilter.blur(sigmaX: 13, sigmaY: 13),
+                child: BoardGrid(
+                  side: _currentBoardSide,
+                  board: session?.board,
+                  expectedNumber: expected,
+                  wrongNumber: _wrongNumber,
+                  isLocked: isLocked || _inputGuardActive,
+                  showFixationDot: !isReady,
+                  onCellTap: _handleCellTap,
+                ),
+              ),
+            ),
+            if (isReady)
+              IgnorePointer(
+                child: Semantics(
+                  button: true,
+                  label:
+                      'Start. Dotknij w dowolnym miejscu, aby rozpocząć grę.',
+                  child: Text(
+                    'START',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: startFontSize,
+                      fontWeight: FontWeight.w700,
+                      height: 1.0,
+                      letterSpacing: 2.0,
+                      color: palette.ink,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+
+        final content = Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Flexible(child: boardStack),
+                  const SizedBox(height: 26),
+                  SizedBox(
+                    height: 24,
+                    child: isReady
+                        ? IgnorePointer(
+                            child: Text(
+                              'Dotknij w dowolnym miejscu',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w500,
+                                height: 1.2,
+                                color: palette.ink,
+                              ),
+                            ),
+                          )
+                        : null,
+                  ),
+                ],
+              ),
             ),
           ),
-      ],
+        );
+
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            content,
+            if (isReady)
+              Positioned.fill(
+                child: GestureDetector(
+                  key: const Key('ready_tap_overlay'),
+                  behavior: HitTestBehavior.opaque,
+                  onTapUp: (_) => _tryStartFromReady(),
+                ),
+              ),
+          ],
+        );
+      },
     );
 
     final screen = Scaffold(
@@ -437,59 +490,6 @@ class _PlayTopBar extends StatelessWidget {
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// High-contrast flat badge centered over the blurred placeholder grid.
-class _ReadyStartBadge extends StatelessWidget {
-  const _ReadyStartBadge();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final palette = FocusGridPalette.of(context);
-
-    return Semantics(
-      button: true,
-      label: 'Start. Dotknij w dowolnym miejscu, aby rozpocząć grę.',
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 20),
-        decoration: BoxDecoration(
-          color: palette.card,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: palette.border, width: 2),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-              decoration: BoxDecoration(
-                color: palette.badgeBg,
-                borderRadius: BorderRadius.circular(5),
-              ),
-              child: Text(
-                'START',
-                style: theme.textTheme.titleLarge?.copyWith(
-                  color: palette.badgeInk,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 2.0,
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              'Dotknij w dowolnym miejscu',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: palette.ink,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
         ),
       ),
     );

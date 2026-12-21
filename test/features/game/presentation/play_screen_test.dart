@@ -180,4 +180,37 @@ void main() {
     expect(find.text('+0.4 s do rekordu (00:04.4)'), findsOneWidget);
     expect(find.text('Średnio: 1.20 s / liczbę'), findsOneWidget);
   });
+
+  testWidgets(
+    'ready screen fits 375x667 and starts when tapping outside grid',
+    (tester) async {
+      tester.view.physicalSize = const Size(375, 667);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        const MaterialApp(home: PlayScreen(boardSide: 4)),
+      );
+
+      expect(find.text('START'), findsOneWidget);
+      expect(find.text('Dotknij w dowolnym miejscu'), findsOneWidget);
+
+      final hintBottom = tester
+          .getBottomLeft(find.text('Dotknij w dowolnym miejscu'))
+          .dy;
+      final gridBottom = tester.getBottomLeft(find.byType(BoardGrid)).dy;
+      expect(hintBottom, greaterThan(gridBottom));
+      expect(hintBottom, lessThan(667));
+
+      // Tap in the open yellow area near the bottom (outside the grid).
+      await tester.pump(PlayScreen.readyTapBuffer);
+      await tester.tapAt(const Offset(40, 620));
+      await tester.pump();
+      await tester.pump(PlayScreen.clickThroughGuard);
+
+      expect(find.text('START'), findsNothing);
+      expect(find.text('Dotknij w dowolnym miejscu'), findsNothing);
+      expect(find.text('SZUKASZ:'), findsOneWidget);
+    },
+  );
 }
