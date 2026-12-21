@@ -74,30 +74,15 @@ class _HomeScreenState extends State<HomeScreen> {
     final headerBottomPad = (screenHeight * 0.036).clamp(24.0, 34.0);
     final bestTime = _bestTimes[_selectedSide];
 
-    final isLight = Theme.of(context).brightness == Brightness.light;
-    final headerDecoration = isLight
-        ? BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                Color.lerp(palette.headerBg, palette.ground, 0.16)!,
-                palette.headerBg,
-              ],
-              stops: const [0.0, 0.45],
-            ),
-          )
-        : BoxDecoration(color: palette.headerBg);
-
     return Scaffold(
       backgroundColor: palette.ground,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Full-bleed sign hero header band extending under the status bar
-          // with a subtle warm yellow top glow in light mode.
-          DecoratedBox(
-            decoration: headerDecoration,
+          // Full-bleed solid black sign hero header band extending cleanly
+          // under the status bar to y = 0.
+          ColoredBox(
+            color: palette.headerBg,
             child: SafeArea(
               bottom: false,
               child: Center(

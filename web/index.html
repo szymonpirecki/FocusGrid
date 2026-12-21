@@ -25,12 +25,13 @@
   <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="manifest" href="manifest.json">
   <style>
-    /* Split top/bottom ground: black under the iOS status bar, yellow at the bottom. */
+    /* Split top/bottom ground: pure black under the iOS status bar, yellow at the bottom. */
     html {
       margin: 0;
       padding: 0;
       min-height: 100lvh;
-      background: linear-gradient(
+      background-color: #0B0B0B;
+      background-image: linear-gradient(
         to bottom,
         #0B0B0B 0%,
         #0B0B0B 35%,
@@ -44,7 +45,14 @@
       margin: 0;
       padding: 0;
       min-height: 100lvh;
-      background-color: #F5C400;
+      background-color: transparent;
+      background-image: linear-gradient(
+        to bottom,
+        #0B0B0B 0%,
+        #0B0B0B 35%,
+        #F5C400 35%,
+        #F5C400 100%
+      );
       font-family: 'Rubik', system-ui, -apple-system, sans-serif;
       touch-action: manipulation;
       user-select: none;
@@ -67,7 +75,8 @@
 
     @media (prefers-color-scheme: dark) {
       html {
-        background: linear-gradient(
+        background-color: #F5C400;
+        background-image: linear-gradient(
           to bottom,
           #F5C400 0%,
           #F5C400 35%,
@@ -77,7 +86,14 @@
       }
 
       body {
-        background-color: #111111;
+        background-color: transparent;
+        background-image: linear-gradient(
+          to bottom,
+          #F5C400 0%,
+          #F5C400 35%,
+          #111111 35%,
+          #111111 100%
+        );
       }
 
       body::before {
@@ -88,7 +104,7 @@
     /* Synchronize top status bar and bottom Safari bar with the dimmed modal backdrop. */
     html.modal-open,
     body.modal-open {
-      background: #181818;
+      background-image: none;
       background-color: #181818;
     }
 
