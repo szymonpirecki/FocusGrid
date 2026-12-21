@@ -165,14 +165,16 @@ class _BoardCellState extends State<_BoardCell> {
     final radius = widget.boardSide >= 6 ? 5.0 : 6.0;
     final borderRadius = BorderRadius.circular(radius);
 
+    final isInteractive = !widget.isLocked && !widget.isFound;
+
     return Semantics(
       button: true,
-      enabled: !widget.isLocked,
+      enabled: isInteractive,
       label: widget.isFound
           ? 'Liczba ${widget.value}, znaleziona'
           : 'Liczba ${widget.value}',
       child: AnimatedScale(
-        scale: _pressed && !reduceMotion ? 0.94 : 1.0,
+        scale: _pressed && isInteractive && !reduceMotion ? 0.94 : 1.0,
         duration: reduceMotion
             ? Duration.zero
             : const Duration(milliseconds: 80),
@@ -195,10 +197,16 @@ class _BoardCellState extends State<_BoardCell> {
             borderRadius: borderRadius,
             clipBehavior: Clip.antiAlias,
             child: InkWell(
-              onTapDown: (_) => setState(() => _pressed = true),
-              onTapUp: (_) => setState(() => _pressed = false),
-              onTapCancel: () => setState(() => _pressed = false),
-              onTap: widget.onTap,
+              onTapDown: isInteractive
+                  ? (_) => setState(() => _pressed = true)
+                  : null,
+              onTapUp: isInteractive
+                  ? (_) => setState(() => _pressed = false)
+                  : null,
+              onTapCancel: isInteractive
+                  ? () => setState(() => _pressed = false)
+                  : null,
+              onTap: isInteractive ? widget.onTap : null,
               borderRadius: borderRadius,
               child: Center(
                 child: FittedBox(

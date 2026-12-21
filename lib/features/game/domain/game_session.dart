@@ -65,7 +65,7 @@ final class GameSession {
   GameResult? get result => _result;
 
   TapResult tap(int value) {
-    if (isFinished || isLocked) {
+    if (isFinished || isLocked || value < _expectedNumber) {
       return TapResult.ignored;
     }
 

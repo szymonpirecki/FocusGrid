@@ -36,30 +36,28 @@ void main() {
       },
     );
 
-    test(
-      'locks board for 1s after a wrong tap and ignores taps while locked',
-      () {
-        expect(session.tap(2), TapResult.miss);
-        expect(session.isLocked, isTrue);
-        expect(session.expectedNumber, 1);
+    test('locks board for 1s after a wrong tap and ignores taps while locked', () {
+      expect(session.tap(2), TapResult.miss);
+      expect(session.isLocked, isTrue);
+      expect(session.expectedNumber, 1);
 
-        // Even a correct tap is ignored during the 1s lockout.
-        elapsed += const Duration(milliseconds: 999);
-        expect(session.isLocked, isTrue);
-        expect(session.tap(1), TapResult.ignored);
-        expect(session.expectedNumber, 1);
+      // Even a correct tap is ignored during the 1s lockout.
+      elapsed += const Duration(milliseconds: 999);
+      expect(session.isLocked, isTrue);
+      expect(session.tap(1), TapResult.ignored);
+      expect(session.expectedNumber, 1);
 
-        // At exactly 1s the board unlocks and accepts taps again.
-        elapsed += const Duration(milliseconds: 1);
-        expect(session.isLocked, isFalse);
-        expect(session.tap(1), TapResult.hit);
-        expect(session.expectedNumber, 2);
+      // At exactly 1s the board unlocks and accepts taps again.
+      elapsed += const Duration(milliseconds: 1);
+      expect(session.isLocked, isFalse);
+      expect(session.tap(1), TapResult.hit);
+      expect(session.expectedNumber, 2);
 
-        // Tapping an already-found number counts as a miss and locks again.
-        expect(session.tap(1), TapResult.miss);
-        expect(session.isLocked, isTrue);
-      },
-    );
+      // Tapping an already-found number is ignored and does not lock the board.
+      expect(session.tap(1), TapResult.ignored);
+      expect(session.isLocked, isFalse);
+      expect(session.expectedNumber, 2);
+    });
 
     test('finishes on final number and freezes elapsed time', () {
       elapsed += const Duration(seconds: 2);
