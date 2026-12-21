@@ -22,21 +22,26 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _selectedSide = Board.defaultSide;
-  Duration? _selectedBestTime;
+  Map<int, Duration?> _bestTimes = const {};
   int _loadGeneration = 0;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_loadBestTime(_selectedSide));
+    unawaited(_loadAllBestTimes());
   }
 
-  Future<void> _loadBestTime(int side) async {
+  Future<void> _loadAllBestTimes() async {
     final generation = ++_loadGeneration;
-    final best = await widget.bestTimesRepository.getBestTime(side);
+    final entries = await Future.wait(
+      Board.standardSides.map((side) async {
+        final best = await widget.bestTimesRepository.getBestTime(side);
+        return MapEntry<int, Duration?>(side, best);
+      }),
+    );
     if (!mounted || generation != _loadGeneration) return;
     setState(() {
-      _selectedBestTime = best;
+      _bestTimes = Map<int, Duration?>.fromEntries(entries);
     });
   }
 
@@ -50,16 +55,14 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
     if (!mounted) return;
-    await _loadBestTime(_selectedSide);
+    await _loadAllBestTimes();
   }
 
   void _selectSide(int side) {
     if (side == _selectedSide) return;
     setState(() {
       _selectedSide = side;
-      _selectedBestTime = null;
     });
-    unawaited(_loadBestTime(side));
   }
 
   @override
@@ -69,7 +72,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final screenHeight = MediaQuery.sizeOf(context).height;
     final headerTopPad = (screenHeight * 0.045).clamp(24.0, 42.0);
     final headerBottomPad = (screenHeight * 0.036).clamp(24.0, 34.0);
-    final bestTime = _selectedBestTime;
+    final bestTime = _bestTimes[_selectedSide];
 
     return Scaffold(
       backgroundColor: palette.ground,
@@ -257,9 +260,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
 /// Compact square preview of the selected grid size shown beside the hero copy.
 ///
-/// Uses flat white mini-tiles with crisp black borders and an opaque black
-/// fixation dot (at the 4-cell intersection on even boards, and centered
-/// inside the middle tile on odd boards).
+/// Mirrors the actual gameplay board: even boards show the opaque black
+/// fixation dot at the 4-cell intersection; odd boards highlight the center
+/// tile subtly without a dot obstructing the center cell.
 class _BoardMiniPreview extends StatelessWidget {
   final int side;
   final double dimension;
@@ -282,6 +285,8 @@ class _BoardMiniPreview extends StatelessWidget {
       _ => 2.0,
     };
     final borderWidth = side >= 5 ? 1.5 : 2.0;
+    final totalCells = side * side;
+    final centerIndex = side.isOdd ? totalCells ~/ 2 : -1;
 
     return ExcludeSemantics(
       child: SizedBox.square(
@@ -292,35 +297,37 @@ class _BoardMiniPreview extends StatelessWidget {
             GridView.builder(
               physics: const NeverScrollableScrollPhysics(),
               padding: EdgeInsets.zero,
-              itemCount: side * side,
+              itemCount: totalCells,
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: side,
                 crossAxisSpacing: gap,
                 mainAxisSpacing: gap,
               ),
               itemBuilder: (context, index) {
+                final isCenterOddTile = index == centerIndex;
                 return DecoratedBox(
                   decoration: BoxDecoration(
                     color: palette.card,
                     borderRadius: BorderRadius.circular(radius),
                     border: Border.all(
                       color: palette.border,
-                      width: borderWidth,
+                      width: isCenterOddTile ? borderWidth + 0.8 : borderWidth,
                     ),
                   ),
                 );
               },
             ),
-            Center(
-              child: Container(
-                width: 4.5,
-                height: 4.5,
-                decoration: BoxDecoration(
-                  color: palette.ink,
-                  shape: BoxShape.circle,
+            if (side.isEven)
+              Center(
+                child: Container(
+                  width: 4.5,
+                  height: 4.5,
+                  decoration: BoxDecoration(
+                    color: palette.ink,
+                    shape: BoxShape.circle,
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       ),

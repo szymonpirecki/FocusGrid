@@ -72,7 +72,7 @@ final class FocusGridPalette extends ThemeExtension<FocusGridPalette> {
     onAccent: Color(0xFFFFFFFF),
     error: Color(0xFFD92D20),
     errorSoft: Color(0xFFFEE4E2),
-    barrier: Color(0x990B0B0B),
+    barrier: Color(0xEB181818),
   );
 
   static const FocusGridPalette dark = FocusGridPalette(
@@ -94,7 +94,7 @@ final class FocusGridPalette extends ThemeExtension<FocusGridPalette> {
     onAccent: Color(0xFF0B0B0B),
     error: Color(0xFFEF4444),
     errorSoft: Color(0xFF3B1515),
-    barrier: Color(0xB3000000),
+    barrier: Color(0xEB181818),
   );
 
   static FocusGridPalette of(BuildContext context) {

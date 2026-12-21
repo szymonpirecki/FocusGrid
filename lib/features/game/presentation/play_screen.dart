@@ -54,6 +54,7 @@ class _PlayScreenState extends State<PlayScreen> {
   Timer? _lockoutTimer;
   bool _canStartFromReady = false;
   bool _inputGuardActive = false;
+  int _sessionGeneration = 0;
   int? _wrongNumber;
 
   @override
@@ -77,6 +78,7 @@ class _PlayScreenState extends State<PlayScreen> {
   bool get _isReady => _session == null;
 
   void _enterReadyState({int? side}) {
+    _sessionGeneration++;
     _readyBufferTimer?.cancel();
     _inputGuardTimer?.cancel();
     _lockoutTimer?.cancel();
@@ -163,7 +165,7 @@ class _PlayScreenState extends State<PlayScreen> {
         });
         final result = session.result;
         if (result != null) {
-          unawaited(_finishAndShowResult(result));
+          unawaited(_finishAndShowResult(result, _sessionGeneration));
         }
       case TapResult.ignored:
         break;
@@ -183,12 +185,13 @@ class _PlayScreenState extends State<PlayScreen> {
     });
   }
 
-  Future<void> _finishAndShowResult(GameResult result) async {
+  Future<void> _finishAndShowResult(GameResult result, int generation) async {
     final recordOutcome = await widget.bestTimesRepository?.recordResult(
       result,
     );
-    if (!mounted) return;
+    if (!mounted || generation != _sessionGeneration) return;
 
+    final palette = FocusGridPalette.of(context);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     setWebModalOpen(true);
@@ -206,7 +209,7 @@ class _PlayScreenState extends State<PlayScreen> {
           children: [
             BackdropFilter(
               filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-              child: const ColoredBox(color: Color(0xEB181818)),
+              child: ColoredBox(color: palette.barrier),
             ),
             Center(
               child: _GameResultDialog(
@@ -229,7 +232,7 @@ class _PlayScreenState extends State<PlayScreen> {
       setWebModalOpen(false);
     }
 
-    if (!mounted) return;
+    if (!mounted || generation != _sessionGeneration) return;
     if (nextSide != null) {
       setState(() {
         _enterReadyState(side: nextSide);
@@ -250,6 +253,7 @@ class _PlayScreenState extends State<PlayScreen> {
     final playArea = LayoutBuilder(
       builder: (context, constraints) {
         final startFontSize = (constraints.maxWidth * 0.12).clamp(40.0, 56.0);
+        final blurSigma = isReady ? 13.0 : 10.0;
 
         final boardStack = Stack(
           alignment: Alignment.center,
@@ -257,8 +261,11 @@ class _PlayScreenState extends State<PlayScreen> {
             IgnorePointer(
               ignoring: isReady || isLocked || _inputGuardActive,
               child: ImageFiltered(
-                enabled: isReady,
-                imageFilter: ImageFilter.blur(sigmaX: 13, sigmaY: 13),
+                enabled: isReady || isLocked,
+                imageFilter: ImageFilter.blur(
+                  sigmaX: blurSigma,
+                  sigmaY: blurSigma,
+                ),
                 child: BoardGrid(
                   side: _currentBoardSide,
                   board: session?.board,
@@ -272,10 +279,7 @@ class _PlayScreenState extends State<PlayScreen> {
             ),
             if (isReady)
               IgnorePointer(
-                child: Semantics(
-                  button: true,
-                  label:
-                      'Start. Dotknij w dowolnym miejscu, aby rozpocząć grę.',
+                child: ExcludeSemantics(
                   child: Text(
                     'START',
                     textAlign: TextAlign.center,
@@ -306,14 +310,16 @@ class _PlayScreenState extends State<PlayScreen> {
                     height: 24,
                     child: isReady
                         ? IgnorePointer(
-                            child: Text(
-                              'Dotknij w dowolnym miejscu',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 15.5,
-                                fontWeight: FontWeight.w500,
-                                height: 1.2,
-                                color: palette.ink,
+                            child: ExcludeSemantics(
+                              child: Text(
+                                'Dotknij w dowolnym miejscu',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w500,
+                                  height: 1.2,
+                                  color: palette.ink,
+                                ),
                               ),
                             ),
                           )
@@ -331,10 +337,24 @@ class _PlayScreenState extends State<PlayScreen> {
             content,
             if (isReady)
               Positioned.fill(
-                child: GestureDetector(
-                  key: const Key('ready_tap_overlay'),
-                  behavior: HitTestBehavior.opaque,
-                  onTapUp: (_) => _tryStartFromReady(),
+                child: Semantics(
+                  button: true,
+                  label:
+                      'Start. Dotknij w dowolnym miejscu, aby rozpocząć grę.',
+                  onTap: _tryStartFromReady,
+                  child: GestureDetector(
+                    key: const Key('ready_tap_overlay'),
+                    behavior: HitTestBehavior.opaque,
+                    onTapUp: (_) => _tryStartFromReady(),
+                  ),
+                ),
+              ),
+            if (isLocked)
+              Positioned.fill(
+                child: Semantics(
+                  liveRegion: true,
+                  label: 'Błąd, plansza zablokowana na 1 sekundę',
+                  child: ColoredBox(color: palette.error.withAlpha(56)),
                 ),
               ),
           ],
@@ -342,7 +362,7 @@ class _PlayScreenState extends State<PlayScreen> {
       },
     );
 
-    final screen = Scaffold(
+    return Scaffold(
       backgroundColor: palette.ground,
       body: Focus(
         focusNode: _keyboardFocusNode,
@@ -354,6 +374,7 @@ class _PlayScreenState extends State<PlayScreen> {
             _PlayTopBar(
               boardSide: _currentBoardSide,
               expectedNumber: isReady ? null : expected,
+              showReset: !isReady,
               onBackTap: () => Navigator.of(context).pop(),
               onResetTap: () {
                 setState(() {
@@ -366,40 +387,22 @@ class _PlayScreenState extends State<PlayScreen> {
         ),
       ),
     );
-
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        IgnorePointer(
-          ignoring: isLocked,
-          child: ImageFiltered(
-            enabled: isLocked,
-            imageFilter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-            child: screen,
-          ),
-        ),
-        if (isLocked)
-          Semantics(
-            liveRegion: true,
-            label: 'Błąd, plansza zablokowana na 1 sekundę',
-            child: ColoredBox(color: palette.error.withAlpha(56)),
-          ),
-      ],
-    );
   }
 }
 
 /// Native-feeling black top bar stretching under the status bar.
-/// Remains interactive during the `ready` state.
+/// Stays crisp and legible even during a wrong-tap lockout.
 class _PlayTopBar extends StatelessWidget {
   final int boardSide;
   final int? expectedNumber;
+  final bool showReset;
   final VoidCallback onBackTap;
   final VoidCallback onResetTap;
 
   const _PlayTopBar({
     required this.boardSide,
     required this.expectedNumber,
+    required this.showReset,
     required this.onBackTap,
     required this.onResetTap,
   });
@@ -489,12 +492,15 @@ class _PlayTopBar extends StatelessWidget {
                     ],
                   ),
                 ),
-                IconButton(
-                  tooltip: 'Nowa plansza',
-                  onPressed: onResetTap,
-                  color: palette.headerInk,
-                  icon: const Icon(Icons.refresh_rounded),
-                ),
+                if (showReset)
+                  IconButton(
+                    tooltip: 'Nowa plansza',
+                    onPressed: onResetTap,
+                    color: palette.headerInk,
+                    icon: const Icon(Icons.refresh_rounded),
+                  )
+                else
+                  const SizedBox(width: 48),
               ],
             ),
           ),

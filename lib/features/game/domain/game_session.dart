@@ -17,7 +17,6 @@ final class GameSession {
   final Duration lockoutDuration;
   final ElapsedClock _elapsedClock;
   final Clock _wallClock;
-  final Duration _startedElapsed;
 
   int _expectedNumber = 1;
   Duration? _lockedUntilElapsed;
@@ -30,8 +29,7 @@ final class GameSession {
     Clock? wallClock,
     this.lockoutDuration = defaultLockoutDuration,
   }) : _elapsedClock = elapsedClock ?? _createMonotonicClock(),
-       _wallClock = wallClock ?? DateTime.now,
-       _startedElapsed = Duration.zero {
+       _wallClock = wallClock ?? DateTime.now {
     if (elapsedClock != null) {
       // Allow custom elapsed clocks to start at any baseline offset.
       _baselineOffset = elapsedClock();
@@ -46,7 +44,7 @@ final class GameSession {
   }
 
   Duration _currentElapsed() {
-    final raw = _elapsedClock() - _baselineOffset - _startedElapsed;
+    final raw = _elapsedClock() - _baselineOffset;
     return raw.isNegative ? Duration.zero : raw;
   }
 

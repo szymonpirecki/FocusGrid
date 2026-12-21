@@ -1,9 +1,11 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:focus_grid/features/game/domain/board.dart';
 import 'package:focus_grid/features/game/presentation/play_screen.dart';
 import 'package:focus_grid/features/game/presentation/widgets/board_grid.dart';
-import 'package:focus_grid/features/stats/data/in_memory_best_times_repository.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../stats/in_memory_best_times_repository.dart';
 
 Finder _cellText(String text) {
   return find.descendant(of: find.byType(BoardGrid), matching: find.text(text));
@@ -11,7 +13,7 @@ Finder _cellText(String text) {
 
 Future<void> _startFromReady(WidgetTester tester) async {
   await tester.pump(PlayScreen.readyTapBuffer);
-  await tester.tap(find.text('START'));
+  await tester.tap(find.byKey(const Key('ready_tap_overlay')));
   await tester.pump();
   await tester.pump(PlayScreen.clickThroughGuard);
 }
@@ -33,15 +35,15 @@ void main() {
         ),
       );
 
-      // In ready state: placeholder board is blurred, real numbers are hidden,
-      // and top bar buttons remain interactive.
+      // In ready state: placeholder board is blurred, real numbers and reset are hidden.
       expect(find.text('START'), findsOneWidget);
       expect(find.text('2×2'), findsOneWidget);
       expect(find.text('SZUKASZ:'), findsNothing);
+      expect(find.byIcon(Icons.refresh_rounded), findsNothing);
       expect(_cellText('1'), findsNothing);
 
       // Immediate double-tap before 150ms buffer is ignored.
-      await tester.tap(find.text('START'));
+      await tester.tap(find.byKey(const Key('ready_tap_overlay')));
       await tester.pump();
       expect(find.text('START'), findsOneWidget);
 
@@ -51,26 +53,28 @@ void main() {
       await _startFromReady(tester);
       expect(find.text('START'), findsNothing);
       expect(find.text('SZUKASZ:'), findsOneWidget);
+      expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
       expect(
         tester.widget<Text>(find.byKey(const Key('target_number_value'))).data,
         '1',
       );
       expect(_cellText('1'), findsOneWidget);
 
-      ImageFiltered findLockoutBlur() =>
-          tester.widgetList<ImageFiltered>(find.byType(ImageFiltered)).first;
+      ImageFiltered findBoardBlur() =>
+          tester.widget<ImageFiltered>(find.byType(ImageFiltered));
 
-      expect(findLockoutBlur().enabled, isFalse);
+      expect(findBoardBlur().enabled, isFalse);
 
-      // Tap wrong number (2 instead of 1) -> full-screen blur lockout.
+      // Tap wrong number (2 instead of 1) -> board blurs while top bar stays sharp.
       await tester.tap(_cellText('2'));
       await tester.pump();
-      expect(findLockoutBlur().enabled, isTrue);
+      expect(findBoardBlur().enabled, isTrue);
+      expect(find.text('SZUKASZ:'), findsOneWidget);
 
       // Advance 1s -> lockout clears.
       elapsed += const Duration(seconds: 1);
       await tester.pump(const Duration(seconds: 1));
-      expect(findLockoutBlur().enabled, isFalse);
+      expect(findBoardBlur().enabled, isFalse);
 
       // Complete 1 -> 2 -> 3 -> 4 in 4.0s total (10s ready wait excluded).
       elapsed += const Duration(seconds: 3);
@@ -95,10 +99,70 @@ void main() {
       expect(find.text('START'), findsOneWidget);
       expect(_cellText('9'), findsNothing);
 
-      // Finish pending ready buffer timer cleanly before test teardown.
       await tester.pump(PlayScreen.readyTapBuffer);
     },
   );
+
+  testWidgets('clickThroughGuard ignores cell taps immediately after reveal', (
+    tester,
+  ) async {
+    const elapsed = Duration.zero;
+    final board = Board.fromValues(side: 2, values: [1, 2, 3, 4]);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlayScreen(
+          boardSide: 2,
+          initialBoard: board,
+          elapsedClock: () => elapsed,
+        ),
+      ),
+    );
+
+    await tester.pump(PlayScreen.readyTapBuffer);
+    await tester.tap(find.byKey(const Key('ready_tap_overlay')));
+    await tester.pump();
+
+    // Immediately tapping cell 1 during the 110ms guard must be ignored.
+    await tester.tap(_cellText('1'), warnIfMissed: false);
+    await tester.pump();
+    expect(
+      tester.widget<Text>(find.byKey(const Key('target_number_value'))).data,
+      '1',
+    );
+
+    // After the guard expires, tapping cell 1 registers normally.
+    await tester.pump(PlayScreen.clickThroughGuard);
+    await tester.tap(_cellText('1'));
+    await tester.pump();
+    expect(
+      tester.widget<Text>(find.byKey(const Key('target_number_value'))).data,
+      '2',
+    );
+  });
+
+  testWidgets('Space key starts the round from ready state', (tester) async {
+    const elapsed = Duration.zero;
+    final board = Board.fromValues(side: 2, values: [1, 2, 3, 4]);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlayScreen(
+          boardSide: 2,
+          initialBoard: board,
+          elapsedClock: () => elapsed,
+        ),
+      ),
+    );
+
+    await tester.pump(PlayScreen.readyTapBuffer);
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pump();
+    await tester.pump(PlayScreen.clickThroughGuard);
+
+    expect(find.text('START'), findsNothing);
+    expect(find.text('SZUKASZ:'), findsOneWidget);
+  });
 
   testWidgets('refresh button returns to ready state', (tester) async {
     const elapsed = Duration.zero;
@@ -127,59 +191,74 @@ void main() {
 
     expect(find.text('START'), findsOneWidget);
     expect(find.text('SZUKASZ:'), findsNothing);
+    expect(find.byIcon(Icons.refresh_rounded), findsNothing);
 
     await tester.pump(PlayScreen.readyTapBuffer);
   });
 
-  testWidgets('shows new record badge and non-record delta with average pace', (
-    tester,
-  ) async {
-    var elapsed = Duration.zero;
-    final repo = InMemoryBestTimesRepository({2: const Duration(seconds: 5)});
+  testWidgets(
+    'shows new record badge, non-record delta, and tied-record text with average pace',
+    (tester) async {
+      var elapsed = Duration.zero;
+      final repo = InMemoryBestTimesRepository({2: const Duration(seconds: 5)});
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: PlayScreen(
-          boardSide: 2,
-          initialBoard: Board.fromValues(side: 2, values: [1, 2, 3, 4]),
-          elapsedClock: () => elapsed,
-          bestTimesRepository: repo,
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PlayScreen(
+            boardSide: 2,
+            initialBoard: Board.fromValues(side: 2, values: [1, 2, 3, 4]),
+            elapsedClock: () => elapsed,
+            bestTimesRepository: repo,
+          ),
         ),
-      ),
-    );
+      );
 
-    await _startFromReady(tester);
+      await _startFromReady(tester);
 
-    elapsed += const Duration(seconds: 4, milliseconds: 400);
-    for (final n in ['1', '2', '3', '4']) {
-      await tester.tap(_cellText(n));
-      await tester.pump();
-    }
-    await tester.pumpAndSettle();
+      elapsed += const Duration(seconds: 4, milliseconds: 400);
+      for (final n in ['1', '2', '3', '4']) {
+        await tester.tap(_cellText(n));
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
 
-    expect(find.text('★ NOWY REKORD! (-0.6 s)'), findsOneWidget);
-    expect(find.text('Średnio: 1.10 s / liczbę'), findsOneWidget);
-    expect(
-      await repo.getBestTime(2),
-      const Duration(seconds: 4, milliseconds: 400),
-    );
+      expect(find.text('★ NOWY REKORD! (-0.6 s)'), findsOneWidget);
+      expect(find.text('Średnio: 1.10 s / liczbę'), findsOneWidget);
+      expect(
+        await repo.getBestTime(2),
+        const Duration(seconds: 4, milliseconds: 400),
+      );
 
-    // Play again and finish slower -> shows delta to record.
-    await tester.tap(find.text('Zagraj ponownie (2×2)'));
-    await tester.pumpAndSettle();
-    expect(find.text('START'), findsOneWidget);
+      // Play again and finish slower -> shows delta to record.
+      await tester.tap(find.text('Zagraj ponownie (2×2)'));
+      await tester.pumpAndSettle();
+      expect(find.text('START'), findsOneWidget);
 
-    await _startFromReady(tester);
-    elapsed += const Duration(seconds: 4, milliseconds: 800);
-    for (final n in ['1', '2', '3', '4']) {
-      await tester.tap(_cellText(n));
-      await tester.pump();
-    }
-    await tester.pumpAndSettle();
+      await _startFromReady(tester);
+      elapsed += const Duration(seconds: 4, milliseconds: 800);
+      for (final n in ['1', '2', '3', '4']) {
+        await tester.tap(_cellText(n));
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
 
-    expect(find.text('+0.4 s do rekordu (00:04.4)'), findsOneWidget);
-    expect(find.text('Średnio: 1.20 s / liczbę'), findsOneWidget);
-  });
+      expect(find.text('+0.4 s do rekordu (00:04.4)'), findsOneWidget);
+      expect(find.text('Średnio: 1.20 s / liczbę'), findsOneWidget);
+
+      // Play again and match the normalized record (4420ms -> 4.4s) -> tied record.
+      await tester.tap(find.text('Zagraj ponownie (2×2)'));
+      await tester.pumpAndSettle();
+      await _startFromReady(tester);
+      elapsed += const Duration(seconds: 4, milliseconds: 420);
+      for (final n in ['1', '2', '3', '4']) {
+        await tester.tap(_cellText(n));
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+
+      expect(find.text('Wyrównany rekord (00:04.4)'), findsOneWidget);
+    },
+  );
 
   testWidgets(
     'ready screen fits 375x667 and starts when tapping outside grid',

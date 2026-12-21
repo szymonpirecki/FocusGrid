@@ -140,6 +140,14 @@ class _BoardCellState extends State<_BoardCell> {
   bool _pressed = false;
 
   @override
+  void didUpdateWidget(covariant _BoardCell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if ((widget.isLocked || widget.isFound) && _pressed) {
+      _pressed = false;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final palette = FocusGridPalette.of(context);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);

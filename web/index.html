@@ -62,6 +62,26 @@
       z-index: 0;
     }
 
+    @media (prefers-color-scheme: dark) {
+      html {
+        background: linear-gradient(
+          to bottom,
+          #F5C400 0%,
+          #F5C400 35%,
+          #111111 35%,
+          #111111 100%
+        );
+      }
+
+      body {
+        background-color: #111111;
+      }
+
+      body::before {
+        background-color: #F5C400;
+      }
+    }
+
     /* Synchronize top status bar and bottom Safari bar with the dimmed modal backdrop. */
     html.modal-open,
     body.modal-open {

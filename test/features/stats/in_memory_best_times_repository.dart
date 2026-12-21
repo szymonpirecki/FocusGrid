@@ -1,6 +1,6 @@
-import '../../game/domain/game_result.dart';
-import '../domain/best_times_repository.dart';
-import '../domain/record_outcome.dart';
+import 'package:focus_grid/features/game/domain/game_result.dart';
+import 'package:focus_grid/features/stats/domain/best_times_repository.dart';
+import 'package:focus_grid/features/stats/domain/record_outcome.dart';
 
 /// Lightweight in-memory implementation of [BestTimesRepository] for tests.
 final class InMemoryBestTimesRepository implements BestTimesRepository {
