@@ -203,6 +203,8 @@ abstract final class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
+      fontFamily: 'Helvetica',
+      fontFamilyFallback: const ['Helvetica Neue', 'Arial', 'sans-serif'],
       colorScheme: colorScheme,
       scaffoldBackgroundColor: p.ground,
       extensions: [p],

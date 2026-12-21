@@ -209,6 +209,7 @@ class _BoardCellState extends State<_BoardCell> {
                       '${widget.value}',
                       style: TextStyle(
                         fontSize: _fontSizeForSide(widget.boardSide),
+                        height: 1.0,
                         fontWeight: FontWeight.w900,
                         color: textColor,
                         fontFeatures: const [FontFeature.tabularFigures()],

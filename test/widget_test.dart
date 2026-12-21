@@ -46,4 +46,22 @@ void main() {
       expect(find.text('9'), findsOneWidget);
     },
   );
+
+  testWidgets('HomeScreen fits cleanly on 375px phone width across all sizes', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(375, 812);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final repo = InMemoryBestTimesRepository();
+    await tester.pumpWidget(FocusGridApp(bestTimesRepository: repo));
+    await tester.pumpAndSettle();
+
+    for (final label in ['3×3', '4×4', '5×5', '6×6']) {
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+  });
 }

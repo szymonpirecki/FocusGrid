@@ -135,34 +135,58 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 480),
                           child: Padding(
-                            padding: const EdgeInsets.fromLTRB(20, 28, 20, 28),
+                            padding: const EdgeInsets.fromLTRB(20, 26, 20, 28),
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                Center(
-                                  child: _BoardMiniPreview(side: _selectedSide),
-                                ),
-                                const SizedBox(height: 24),
-                                Text(
-                                  'Znajdź liczby 1–${_selectedSide * _selectedSide}',
-                                  style: theme.textTheme.headlineMedium
-                                      ?.copyWith(
-                                        fontWeight: FontWeight.w900,
-                                        letterSpacing: -0.6,
-                                        color: palette.ink,
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            'Znajdź liczby 1\u2060–\u2060${_selectedSide * _selectedSide}',
+                                            style: theme
+                                                .textTheme
+                                                .headlineMedium
+                                                ?.copyWith(
+                                                  fontSize:
+                                                      (constraints.maxWidth *
+                                                              0.068)
+                                                          .clamp(22.0, 27.0),
+                                                  height: 1.15,
+                                                  fontWeight: FontWeight.w900,
+                                                  letterSpacing: -0.5,
+                                                  color: palette.ink,
+                                                ),
+                                          ),
+                                          const SizedBox(height: 6),
+                                          Text(
+                                            'W kolejności, jak najszybciej. Skup wzrok na środku planszy.',
+                                            style: theme.textTheme.bodyMedium
+                                                ?.copyWith(
+                                                  color: palette.inkMuted,
+                                                  fontWeight: FontWeight.w500,
+                                                  height: 1.38,
+                                                ),
+                                          ),
+                                        ],
                                       ),
+                                    ),
+                                    const SizedBox(width: 16),
+                                    _BoardMiniPreview(
+                                      side: _selectedSide,
+                                      dimension: (constraints.maxWidth * 0.26)
+                                          .clamp(88.0, 112.0),
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  'W kolejności, jak najszybciej. Skup wzrok na środku planszy.',
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: palette.inkMuted,
-                                    fontWeight: FontWeight.w500,
-                                    height: 1.4,
-                                  ),
-                                ),
-                                const SizedBox(height: 28),
+                                const SizedBox(height: 26),
                                 Container(height: 2, color: palette.border),
                                 const SizedBox(height: 16),
                                 Text(
@@ -220,35 +244,37 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-/// Compact square preview of the selected grid size shown above the title.
+/// Compact square preview of the selected grid size shown beside the hero copy.
 ///
-/// Uses flat white mini-tiles with 2px black borders and an opaque black
+/// Uses flat white mini-tiles with crisp black borders and an opaque black
 /// fixation dot (at the 4-cell intersection on even boards, and centered
 /// inside the middle tile on odd boards).
 class _BoardMiniPreview extends StatelessWidget {
   final int side;
+  final double dimension;
 
-  const _BoardMiniPreview({required this.side});
+  const _BoardMiniPreview({required this.side, required this.dimension});
 
   @override
   Widget build(BuildContext context) {
     final palette = FocusGridPalette.of(context);
     final gap = switch (side) {
-      <= 3 => 5.0,
-      4 => 4.0,
-      5 => 3.0,
-      _ => 2.5,
+      <= 3 => 4.5,
+      4 => 3.5,
+      5 => 2.5,
+      _ => 2.0,
     };
     final radius = switch (side) {
-      <= 3 => 5.0,
-      4 => 4.0,
-      5 => 3.0,
-      _ => 2.5,
+      <= 3 => 4.5,
+      4 => 3.5,
+      5 => 2.5,
+      _ => 2.0,
     };
+    final borderWidth = side >= 5 ? 1.5 : 2.0;
 
     return ExcludeSemantics(
       child: SizedBox.square(
-        dimension: 120,
+        dimension: dimension,
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -266,15 +292,18 @@ class _BoardMiniPreview extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: palette.card,
                     borderRadius: BorderRadius.circular(radius),
-                    border: Border.all(color: palette.border, width: 2),
+                    border: Border.all(
+                      color: palette.border,
+                      width: borderWidth,
+                    ),
                   ),
                 );
               },
             ),
             Center(
               child: Container(
-                width: 5,
-                height: 5,
+                width: 4.5,
+                height: 4.5,
                 decoration: BoxDecoration(
                   color: palette.ink,
                   shape: BoxShape.circle,
