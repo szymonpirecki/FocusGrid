@@ -66,6 +66,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final palette = FocusGridPalette.of(context);
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    final headerTopPad = (screenHeight * 0.045).clamp(24.0, 42.0);
+    final headerBottomPad = (screenHeight * 0.036).clamp(24.0, 34.0);
     final bestTime = _selectedBestTime;
 
     return Scaffold(
@@ -73,7 +76,7 @@ class _HomeScreenState extends State<HomeScreen> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Full-bleed sign header band.
+          // Full-bleed sign hero header band extending under the status bar.
           ColoredBox(
             color: palette.headerBg,
             child: SafeArea(
@@ -82,12 +85,17 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 480),
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 22),
+                    padding: EdgeInsets.fromLTRB(
+                      20,
+                      headerTopPad,
+                      20,
+                      headerBottomPad,
+                    ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         const _WayfindingGridPictogram(),
-                        const SizedBox(width: 14),
+                        const SizedBox(width: 16),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -95,17 +103,19 @@ class _HomeScreenState extends State<HomeScreen> {
                             children: [
                               Text(
                                 'FocusGrid',
-                                style: theme.textTheme.headlineMedium?.copyWith(
+                                style: theme.textTheme.headlineLarge?.copyWith(
+                                  fontSize: 34,
+                                  height: 1.05,
                                   fontWeight: FontWeight.w900,
-                                  letterSpacing: -0.5,
+                                  letterSpacing: -0.8,
                                   color: palette.headerInk,
                                 ),
                               ),
-                              const SizedBox(height: 2),
+                              const SizedBox(height: 5),
                               Text(
                                 'TABLICA SCHULTEGO · TRENING WZROKU',
                                 style: theme.textTheme.labelSmall?.copyWith(
-                                  letterSpacing: 1.1,
+                                  letterSpacing: 1.15,
                                   fontWeight: FontWeight.w700,
                                   color: palette.headerMuted,
                                 ),
@@ -131,13 +141,14 @@ class _HomeScreenState extends State<HomeScreen> {
                       constraints: BoxConstraints(
                         minHeight: constraints.maxHeight,
                       ),
-                      child: Center(
+                      child: Align(
+                        alignment: Alignment.topCenter,
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 480),
                           child: Padding(
-                            padding: const EdgeInsets.fromLTRB(20, 26, 20, 28),
+                            padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
                             child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
+                              mainAxisAlignment: MainAxisAlignment.start,
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 Row(
@@ -186,9 +197,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                     ),
                                   ],
                                 ),
-                                const SizedBox(height: 26),
+                                const SizedBox(height: 22),
                                 Container(height: 2, color: palette.border),
-                                const SizedBox(height: 16),
+                                const SizedBox(height: 14),
                                 Text(
                                   'WYBIERZ PLANSZĘ',
                                   style: theme.textTheme.labelSmall?.copyWith(
@@ -197,7 +208,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     color: palette.ink,
                                   ),
                                 ),
-                                const SizedBox(height: 12),
+                                const SizedBox(height: 10),
                                 Row(
                                   children: [
                                     for (
@@ -220,12 +231,12 @@ class _HomeScreenState extends State<HomeScreen> {
                                     ],
                                   ],
                                 ),
-                                const SizedBox(height: 16),
+                                const SizedBox(height: 14),
                                 _BestTimeStrip(
                                   boardSide: _selectedSide,
                                   bestTime: bestTime,
                                 ),
-                                const SizedBox(height: 24),
+                                const SizedBox(height: 20),
                                 _WayfindingStartButton(onPressed: _startGame),
                               ],
                             ),
@@ -327,17 +338,17 @@ class _WayfindingGridPictogram extends StatelessWidget {
 
     return ExcludeSemantics(
       child: Container(
-        width: 48,
-        height: 48,
-        padding: const EdgeInsets.all(7),
+        width: 58,
+        height: 58,
+        padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
           color: palette.headerAccent,
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(8),
         ),
         child: GridView.count(
           crossAxisCount: 3,
-          mainAxisSpacing: 3,
-          crossAxisSpacing: 3,
+          mainAxisSpacing: 3.5,
+          crossAxisSpacing: 3.5,
           physics: const NeverScrollableScrollPhysics(),
           children: [
             for (var i = 0; i < 9; i++)

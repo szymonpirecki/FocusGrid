@@ -47,10 +47,10 @@ void main() {
     },
   );
 
-  testWidgets('HomeScreen fits cleanly on 375px phone width across all sizes', (
+  testWidgets('HomeScreen fits cleanly on 375x667 phone without cutting CTA', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(375, 812);
+    tester.view.physicalSize = const Size(375, 667);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
@@ -63,5 +63,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     }
+
+    // Primary CTA stays fully visible above the bottom edge of a 667px screen.
+    final ctaBottom = tester.getBottomLeft(find.text('Zagraj')).dy;
+    expect(ctaBottom, lessThan(667));
   });
 }
