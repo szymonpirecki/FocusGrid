@@ -34,7 +34,7 @@ Czysta, pozbawiona szumu gra treningowa skupiona wyłącznie na jednej metryce (
 
 - Nazwa: **FocusGrid**.
 - Język interfejsu: polski.
-- Zatwierdzony kierunek: spokojny, jasny styl „papierowy zen” (klimat NYT Games / Sudoku — minimalizm, wysoka czytelność, brak infantylnych komunikatów).
+- Zatwierdzony kierunek: **Terminal Wayfinding** (system oznakowania lotniskowego Schiphol — nasycona żółć `#F5C400`, czarne pasy decyzyjne `#0B0B0B`, monumentalne cyfry, ostre 2px ramki oraz odwrócony tryb ciemny; szczegóły w `DESIGN.md`).
 
 ## Evidence on Hand
 

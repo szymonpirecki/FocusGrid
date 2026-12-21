@@ -73,7 +73,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(Dialog), findsNothing);
-    expect(find.text('3×3'), findsOneWidget);
+    expect(find.text('SZUKASZ · 3×3'), findsOneWidget);
     expect(_cellText('9'), findsOneWidget);
   });
 

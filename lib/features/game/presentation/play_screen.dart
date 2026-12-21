@@ -15,7 +15,9 @@ import '../domain/game_session.dart';
 import '../domain/tap_result.dart';
 import 'widgets/board_grid.dart';
 
-/// Active Schulte table gameplay screen.
+/// Active Schulte table gameplay screen in the Terminal Wayfinding layout:
+/// black top decision band with monumental target number & stopwatch,
+/// yellow field with 2px-bordered grid, and thumb-zone bottom control strip.
 class PlayScreen extends StatefulWidget {
   final int boardSide;
   final Board? initialBoard;
@@ -45,6 +47,8 @@ class _PlayScreenState extends State<PlayScreen> {
   Timer? _ticker;
   Timer? _lockoutTimer;
   int? _wrongNumber;
+  Duration? _currentBestTime;
+  int _bestLoadGeneration = 0;
 
   @override
   void initState() {
@@ -59,6 +63,17 @@ class _PlayScreenState extends State<PlayScreen> {
     _lockoutTimer?.cancel();
     _elapsedNotifier.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadBestTime(int side) async {
+    final repo = widget.bestTimesRepository;
+    if (repo == null) return;
+    final generation = ++_bestLoadGeneration;
+    final best = await repo.getBestTime(side);
+    if (!mounted || generation != _bestLoadGeneration) return;
+    setState(() {
+      _currentBestTime = best;
+    });
   }
 
   void _startNewSession({Board? board, int? side}) {
@@ -76,6 +91,7 @@ class _PlayScreenState extends State<PlayScreen> {
     );
     _wrongNumber = null;
     _elapsedNotifier.value = _session.elapsed;
+    unawaited(_loadBestTime(_currentBoardSide));
 
     _ticker = Timer.periodic(const Duration(milliseconds: 50), (_) {
       if (!mounted || _session.isFinished) {
@@ -133,6 +149,11 @@ class _PlayScreenState extends State<PlayScreen> {
       result,
     );
     if (!mounted) return;
+    if (recordOutcome != null) {
+      setState(() {
+        _currentBestTime = recordOutcome.bestTime;
+      });
+    }
 
     final palette = FocusGridPalette.of(context);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
@@ -143,7 +164,7 @@ class _PlayScreenState extends State<PlayScreen> {
       barrierColor: palette.barrier,
       transitionDuration: reduceMotion
           ? Duration.zero
-          : const Duration(milliseconds: 220),
+          : const Duration(milliseconds: 200),
       pageBuilder: (context, _, _) =>
           _GameResultDialog(result: result, recordOutcome: recordOutcome),
       transitionBuilder: (context, animation, _, child) {
@@ -179,50 +200,54 @@ class _PlayScreenState extends State<PlayScreen> {
     final isLocked = _session.isLocked;
 
     final screen = Scaffold(
-      appBar: AppBar(
-        title: Text('${_session.board.side}×${_session.board.side}'),
-        actions: [
-          IconButton(
-            tooltip: 'Nowa plansza',
-            onPressed: () {
-              setState(() {
-                _startNewSession();
-              });
-            },
-            icon: const Icon(Icons.refresh_rounded),
+      backgroundColor: palette.ground,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _WayfindingHeaderBand(
+            boardSide: _session.board.side,
+            expectedNumber: expected,
+            elapsedListenable: _elapsedNotifier,
           ),
-        ],
-      ),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-              child: Column(
-                children: [
-                  _GameHud(
-                    expectedNumber: expected,
-                    elapsedListenable: _elapsedNotifier,
-                  ),
-                  const SizedBox(height: 22),
-                  Expanded(
-                    child: Center(
-                      child: BoardGrid(
-                        board: _session.board,
-                        expectedNumber: expected,
-                        wrongNumber: _wrongNumber,
-                        isLocked: isLocked,
-                        onCellTap: _handleCellTap,
-                      ),
+          Expanded(
+            child: SafeArea(
+              top: false,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 520),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 16, 14, 16),
+                    child: Column(
+                      children: [
+                        Expanded(
+                          child: Center(
+                            child: BoardGrid(
+                              board: _session.board,
+                              expectedNumber: expected,
+                              wrongNumber: _wrongNumber,
+                              isLocked: isLocked,
+                              onCellTap: _handleCellTap,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        _BottomControlStrip(
+                          bestTime: _currentBestTime,
+                          onMenuTap: () => Navigator.of(context).pop(),
+                          onResetTap: () {
+                            setState(() {
+                              _startNewSession();
+                            });
+                          },
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 16),
-                ],
+                ),
               ),
             ),
           ),
-        ),
+        ],
       ),
     );
 
@@ -241,79 +266,133 @@ class _PlayScreenState extends State<PlayScreen> {
           Semantics(
             liveRegion: true,
             label: 'Błąd, plansza zablokowana na 1 sekundę',
-            child: ColoredBox(color: palette.error.withAlpha(48)),
+            child: ColoredBox(color: palette.error.withAlpha(56)),
           ),
       ],
     );
   }
 }
 
-class _GameHud extends StatelessWidget {
+class _WayfindingHeaderBand extends StatelessWidget {
+  final int boardSide;
   final int? expectedNumber;
   final ValueListenable<Duration> elapsedListenable;
 
-  const _GameHud({
+  const _WayfindingHeaderBand({
+    required this.boardSide,
     required this.expectedNumber,
     required this.elapsedListenable,
   });
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final palette = FocusGridPalette.of(context);
+    final targetDisplay = expectedNumber == null
+        ? '✓'
+        : expectedNumber!.toString().padLeft(2, '0');
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-      decoration: BoxDecoration(
-        color: palette.card,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: palette.border),
-        boxShadow: [
-          BoxShadow(
-            color: palette.shadow,
-            blurRadius: 10,
-            offset: const Offset(0, 3),
+    return ColoredBox(
+      color: palette.headerBg,
+      child: SafeArea(
+        bottom: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: palette.headerAccent,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            'SZUKASZ · $boardSide×$boardSide',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: palette.headerBg,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.9,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          targetDisplay,
+                          style: theme.textTheme.displayMedium?.copyWith(
+                            color: palette.headerInk,
+                            fontWeight: FontWeight.w900,
+                            height: 1.0,
+                            letterSpacing: -1.0,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'CZAS',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: palette.headerMuted,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.2,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      ValueListenableBuilder<Duration>(
+                        valueListenable: elapsedListenable,
+                        builder: (context, elapsed, _) {
+                          return Text(
+                            formatElapsed(elapsed),
+                            style: theme.textTheme.headlineMedium?.copyWith(
+                              color: palette.headerAccent,
+                              fontWeight: FontWeight.w900,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
           ),
-        ],
-      ),
-      child: IntrinsicHeight(
-        child: Row(
-          children: [
-            Expanded(
-              child: _HudItem(
-                label: 'Szukasz',
-                value: expectedNumber?.toString() ?? '✓',
-                highlight: true,
-              ),
-            ),
-            VerticalDivider(
-              width: 24,
-              thickness: 1,
-              color: palette.borderSubtle,
-            ),
-            Expanded(
-              child: ValueListenableBuilder<Duration>(
-                valueListenable: elapsedListenable,
-                builder: (context, elapsed, _) {
-                  return _HudItem(label: 'Czas', value: formatElapsed(elapsed));
-                },
-              ),
-            ),
-          ],
         ),
       ),
     );
   }
 }
 
-class _HudItem extends StatelessWidget {
-  final String label;
-  final String value;
-  final bool highlight;
+class _BottomControlStrip extends StatelessWidget {
+  final Duration? bestTime;
+  final VoidCallback onMenuTap;
+  final VoidCallback onResetTap;
 
-  const _HudItem({
-    required this.label,
-    required this.value,
-    this.highlight = false,
+  const _BottomControlStrip({
+    required this.bestTime,
+    required this.onMenuTap,
+    required this.onResetTap,
   });
 
   @override
@@ -321,27 +400,59 @@ class _HudItem extends StatelessWidget {
     final theme = Theme.of(context);
     final palette = FocusGridPalette.of(context);
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          label,
-          style: theme.textTheme.labelSmall?.copyWith(
-            letterSpacing: 1.0,
-            fontWeight: FontWeight.w600,
-            color: palette.inkMuted,
+    return Container(
+      padding: const EdgeInsets.only(top: 10),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: palette.border, width: 2)),
+      ),
+      child: Row(
+        children: [
+          TextButton.icon(
+            onPressed: onMenuTap,
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+              foregroundColor: palette.ink,
+            ),
+            icon: const Icon(Icons.arrow_back_rounded, size: 18),
+            label: Text(
+              'MENU',
+              style: theme.textTheme.labelLarge?.copyWith(
+                fontWeight: FontWeight.w900,
+                letterSpacing: 0.6,
+                color: palette.ink,
+              ),
+            ),
           ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          value,
-          style: theme.textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.w800,
-            color: highlight ? palette.accent : palette.ink,
-            fontFeatures: const [FontFeature.tabularFigures()],
+          Expanded(
+            child: Text(
+              bestTime != null ? 'PB ${formatElapsed(bestTime!)}' : 'FOCUSGRID',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.labelMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.8,
+                color: palette.inkMuted,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
           ),
-        ),
-      ],
+          TextButton.icon(
+            onPressed: onResetTap,
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+              foregroundColor: palette.ink,
+            ),
+            icon: const Icon(Icons.refresh_rounded, size: 18),
+            label: Text(
+              'NOWA',
+              style: theme.textTheme.labelLarge?.copyWith(
+                fontWeight: FontWeight.w900,
+                letterSpacing: 0.6,
+                color: palette.ink,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -364,68 +475,94 @@ class _GameResultDialog extends StatelessWidget {
     return Dialog(
       backgroundColor: palette.card,
       surfaceTintColor: Colors.transparent,
+      clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
-        side: BorderSide(color: palette.border),
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: palette.border, width: 2),
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 360),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 30, 24, 18),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                formatElapsed(result.elapsed),
-                textAlign: TextAlign.center,
-                style: theme.textTheme.displayMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -1.0,
-                  color: palette.ink,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-              if (recordOutcome != null) ...[
-                const SizedBox(height: 12),
-                _RecordStatusBanner(outcome: recordOutcome!),
-              ],
-              const SizedBox(height: 26),
-              FilledButton.icon(
-                onPressed: () => Navigator.of(context).pop(result.boardSide),
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 15),
-                ),
-                icon: const Icon(Icons.replay_rounded),
-                label: Text(
-                  'Zagraj ponownie (${result.boardSide}×${result.boardSide})',
-                ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  for (var i = 0; i < otherSides.length; i++) ...[
-                    if (i > 0) const SizedBox(width: 8),
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () =>
-                            Navigator.of(context).pop(otherSides[i]),
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                        ),
-                        child: Text('${otherSides[i]}×${otherSides[i]}'),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Black departure-board result header.
+            ColoredBox(
+              color: palette.headerBg,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 26, 24, 22),
+                child: Column(
+                  children: [
+                    Text(
+                      formatElapsed(result.elapsed),
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.displayMedium?.copyWith(
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -1.0,
+                        color: palette.headerAccent,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
+                    if (recordOutcome != null) ...[
+                      const SizedBox(height: 10),
+                      _RecordStatusBanner(outcome: recordOutcome!),
+                    ],
                   ],
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  FilledButton.icon(
+                    onPressed: () =>
+                        Navigator.of(context).pop(result.boardSide),
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 15),
+                    ),
+                    icon: const Icon(Icons.replay_rounded),
+                    label: Text(
+                      'Zagraj ponownie (${result.boardSide}×${result.boardSide})',
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      for (var i = 0; i < otherSides.length; i++) ...[
+                        if (i > 0) const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () =>
+                                Navigator.of(context).pop(otherSides[i]),
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                            ),
+                            child: Text(
+                              '${otherSides[i]}×${otherSides[i]}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text(
+                      'Menu główne',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
                 ],
               ),
-              const SizedBox(height: 8),
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Menu główne'),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -449,24 +586,27 @@ class _RecordStatusBanner extends StatelessWidget {
 
       return Center(
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
-            color: palette.goldSoft,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: palette.goldBorder),
+            color: palette.headerAccent,
+            borderRadius: BorderRadius.circular(6),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.emoji_events_rounded, size: 16, color: palette.gold),
+              Icon(
+                Icons.emoji_events_rounded,
+                size: 16,
+                color: palette.headerBg,
+              ),
               const SizedBox(width: 6),
               Flexible(
                 child: Text(
                   label,
                   textAlign: TextAlign.center,
                   style: theme.textTheme.labelLarge?.copyWith(
-                    color: palette.ink,
-                    fontWeight: FontWeight.w700,
+                    color: palette.headerBg,
+                    fontWeight: FontWeight.w900,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
@@ -486,7 +626,8 @@ class _RecordStatusBanner extends StatelessWidget {
       text,
       textAlign: TextAlign.center,
       style: theme.textTheme.bodyMedium?.copyWith(
-        color: palette.inkMuted,
+        color: palette.headerMuted,
+        fontWeight: FontWeight.w600,
         fontFeatures: const [FontFeature.tabularFigures()],
       ),
     );

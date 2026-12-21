@@ -8,7 +8,9 @@ import '../../stats/domain/best_times_repository.dart';
 import '../domain/board.dart';
 import 'play_screen.dart';
 
-/// Landing screen allowing the player to pick a board size and start playing.
+/// Landing screen designed in the Terminal Wayfinding signage grammar:
+/// high-contrast black header band, yellow work field, square pictogram tiles,
+/// and instant board-size selection with personal best visibility.
 class HomeScreen extends StatefulWidget {
   final BestTimesRepository bestTimesRepository;
 
@@ -67,126 +69,159 @@ class _HomeScreenState extends State<HomeScreen> {
     final bestTime = _selectedBestTime;
 
     return Scaffold(
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return SingleChildScrollView(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 420),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 32,
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const Center(child: _FocusGridMark()),
-                          const SizedBox(height: 20),
-                          Text(
-                            'FocusGrid',
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.headlineLarge?.copyWith(
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.6,
-                              color: palette.ink,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Znajdź liczby od 1 do ${_selectedSide * _selectedSide} w kolejności.\n'
-                            'Skup wzrok na środku planszy.',
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              height: 1.45,
-                              color: palette.inkMuted,
-                            ),
-                          ),
-                          const SizedBox(height: 36),
-                          Text(
-                            'ROZMIAR PLANSZY',
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              letterSpacing: 1.4,
-                              fontWeight: FontWeight.w700,
-                              color: palette.inkMuted,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Row(
+      backgroundColor: palette.ground,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Full-bleed sign header band.
+          ColoredBox(
+            color: palette.headerBg,
+            child: SafeArea(
+              bottom: false,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 22),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        const _WayfindingGridPictogram(),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              for (
-                                var i = 0;
-                                i < Board.standardSides.length;
-                                i++
-                              ) ...[
-                                if (i > 0) const SizedBox(width: 10),
-                                Expanded(
-                                  child: _SizeCard(
-                                    side: Board.standardSides[i],
-                                    selected:
-                                        Board.standardSides[i] == _selectedSide,
-                                    onTap: () =>
-                                        _selectSide(Board.standardSides[i]),
-                                  ),
+                              Text(
+                                'FocusGrid',
+                                style: theme.textTheme.headlineMedium?.copyWith(
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: -0.5,
+                                  color: palette.headerInk,
                                 ),
-                              ],
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'TABLICA SCHULTEGO · TRENING WZROKU',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  letterSpacing: 1.1,
+                                  fontWeight: FontWeight.w700,
+                                  color: palette.headerMuted,
+                                ),
+                              ),
                             ],
                           ),
-                          const SizedBox(height: 16),
-                          _BestTimeBadge(
-                            boardSide: _selectedSide,
-                            bestTime: bestTime,
-                          ),
-                          const SizedBox(height: 28),
-                          DecoratedBox(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(16),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: palette.accentShadow,
-                                  blurRadius: 14,
-                                  offset: const Offset(0, 6),
-                                ),
-                              ],
-                            ),
-                            child: FilledButton.icon(
-                              onPressed: _startGame,
-                              style: FilledButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 17,
-                                ),
-                                textStyle: theme.textTheme.titleMedium
-                                    ?.copyWith(
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: 0.2,
-                                    ),
-                              ),
-                              icon: const Icon(Icons.play_arrow_rounded),
-                              label: const Text('Zagraj'),
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
               ),
-            );
-          },
-        ),
+            ),
+          ),
+          // Main yellow wayfinding work field.
+          Expanded(
+            child: SafeArea(
+              top: false,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  return SingleChildScrollView(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: constraints.maxHeight,
+                      ),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 480),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 28,
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Text(
+                                  'Znajdź liczby 1–${_selectedSide * _selectedSide}',
+                                  style: theme.textTheme.headlineMedium
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.w900,
+                                        letterSpacing: -0.6,
+                                        color: palette.ink,
+                                      ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  'W kolejności, jak najszybciej. Skup wzrok na środku planszy.',
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: palette.inkMuted,
+                                    fontWeight: FontWeight.w500,
+                                    height: 1.4,
+                                  ),
+                                ),
+                                const SizedBox(height: 28),
+                                Container(height: 2, color: palette.border),
+                                const SizedBox(height: 16),
+                                Text(
+                                  'WYBIERZ PLANSZĘ',
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    letterSpacing: 1.4,
+                                    fontWeight: FontWeight.w800,
+                                    color: palette.ink,
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                Row(
+                                  children: [
+                                    for (
+                                      var i = 0;
+                                      i < Board.standardSides.length;
+                                      i++
+                                    ) ...[
+                                      if (i > 0) const SizedBox(width: 8),
+                                      Expanded(
+                                        child: _SizeCard(
+                                          side: Board.standardSides[i],
+                                          selected:
+                                              Board.standardSides[i] ==
+                                              _selectedSide,
+                                          onTap: () => _selectSide(
+                                            Board.standardSides[i],
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                                const SizedBox(height: 16),
+                                _BestTimeStrip(
+                                  boardSide: _selectedSide,
+                                  bestTime: bestTime,
+                                ),
+                                const SizedBox(height: 24),
+                                _WayfindingStartButton(onPressed: _startGame),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-/// Minimalist 3x3 paper-tile emblem representing FocusGrid.
-class _FocusGridMark extends StatelessWidget {
-  const _FocusGridMark();
+/// Square inset pictogram matching airport wayfinding signage rules.
+class _WayfindingGridPictogram extends StatelessWidget {
+  const _WayfindingGridPictogram();
 
   @override
   Widget build(BuildContext context) {
@@ -194,32 +229,26 @@ class _FocusGridMark extends StatelessWidget {
 
     return ExcludeSemantics(
       child: Container(
-        width: 68,
-        height: 68,
-        padding: const EdgeInsets.all(8),
+        width: 48,
+        height: 48,
+        padding: const EdgeInsets.all(7),
         decoration: BoxDecoration(
-          color: palette.card,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: palette.border),
-          boxShadow: [
-            BoxShadow(
-              color: palette.shadow,
-              blurRadius: 12,
-              offset: const Offset(0, 4),
-            ),
-          ],
+          color: palette.headerAccent,
+          borderRadius: BorderRadius.circular(6),
         ),
         child: GridView.count(
           crossAxisCount: 3,
-          mainAxisSpacing: 4,
-          crossAxisSpacing: 4,
+          mainAxisSpacing: 3,
+          crossAxisSpacing: 3,
           physics: const NeverScrollableScrollPhysics(),
           children: [
             for (var i = 0; i < 9; i++)
               DecoratedBox(
                 decoration: BoxDecoration(
-                  color: i == 4 ? palette.accent : palette.cardFound,
-                  borderRadius: BorderRadius.circular(4),
+                  color: i == 4
+                      ? palette.headerInk
+                      : palette.headerBg.withAlpha(220),
+                  borderRadius: BorderRadius.circular(1.5),
                 ),
               ),
           ],
@@ -245,7 +274,7 @@ class _SizeCard extends StatelessWidget {
     final theme = Theme.of(context);
     final palette = FocusGridPalette.of(context);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final borderRadius = BorderRadius.circular(14);
+    final borderRadius = BorderRadius.circular(8);
 
     return Semantics(
       button: true,
@@ -254,22 +283,12 @@ class _SizeCard extends StatelessWidget {
       child: AnimatedContainer(
         duration: reduceMotion
             ? Duration.zero
-            : const Duration(milliseconds: 160),
+            : const Duration(milliseconds: 140),
         curve: Curves.easeOut,
         decoration: BoxDecoration(
-          color: selected ? palette.accentSoft : palette.card,
+          color: selected ? palette.badgeBg : palette.card,
           borderRadius: borderRadius,
-          border: Border.all(
-            color: selected ? palette.accent : palette.border,
-            width: selected ? 1.8 : 1,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: selected ? palette.accentShadow : palette.shadow,
-              blurRadius: selected ? 10 : 6,
-              offset: Offset(0, selected ? 4 : 2),
-            ),
-          ],
+          border: Border.all(color: palette.border, width: 2),
         ),
         child: Material(
           color: Colors.transparent,
@@ -279,13 +298,13 @@ class _SizeCard extends StatelessWidget {
             onTap: onTap,
             borderRadius: borderRadius,
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 14),
+              padding: const EdgeInsets.symmetric(vertical: 15),
               child: Text(
                 '$side×$side',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                  color: selected ? palette.accent : palette.ink,
+                  fontWeight: FontWeight.w900,
+                  color: selected ? palette.badgeInk : palette.ink,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
@@ -297,11 +316,11 @@ class _SizeCard extends StatelessWidget {
   }
 }
 
-class _BestTimeBadge extends StatelessWidget {
+class _BestTimeStrip extends StatelessWidget {
   final int boardSide;
   final Duration? bestTime;
 
-  const _BestTimeBadge({required this.boardSide, required this.bestTime});
+  const _BestTimeStrip({required this.boardSide, required this.bestTime});
 
   @override
   Widget build(BuildContext context) {
@@ -309,41 +328,104 @@ class _BestTimeBadge extends StatelessWidget {
     final palette = FocusGridPalette.of(context);
     final hasRecord = bestTime != null;
 
-    return Center(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: hasRecord ? palette.goldSoft : palette.card,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: hasRecord ? palette.goldBorder : palette.borderSubtle,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: palette.card,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: palette.border, width: 2),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: palette.badgeBg,
+              borderRadius: BorderRadius.circular(4),
+            ),
+            alignment: Alignment.center,
+            child: Icon(
               hasRecord
                   ? Icons.emoji_events_rounded
                   : Icons.emoji_events_outlined,
-              size: 16,
-              color: hasRecord ? palette.gold : palette.inkMuted,
+              size: 18,
+              color: palette.badgeInk,
             ),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                hasRecord
-                    ? 'Najlepszy czas $boardSide×$boardSide: ${formatElapsed(bestTime!)}'
-                    : 'Brak rekordu dla $boardSide×$boardSide',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: hasRecord ? palette.ink : palette.inkMuted,
-                  fontWeight: hasRecord ? FontWeight.w600 : FontWeight.w500,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              hasRecord
+                  ? 'Najlepszy czas $boardSide×$boardSide: ${formatElapsed(bestTime!)}'
+                  : 'Brak rekordu dla $boardSide×$boardSide',
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: palette.ink,
+                fontWeight: FontWeight.w800,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
-          ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Full-width primary action styled with the signature edge-locked arrow tile.
+class _WayfindingStartButton extends StatelessWidget {
+  final VoidCallback onPressed;
+
+  const _WayfindingStartButton({required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = FocusGridPalette.of(context);
+    final borderRadius = BorderRadius.circular(8);
+
+    return Semantics(
+      button: true,
+      label: 'Zagraj',
+      child: Material(
+        color: palette.accent,
+        borderRadius: borderRadius,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: borderRadius,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            child: Row(
+              children: [
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: palette.ground,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(
+                    Icons.arrow_forward_rounded,
+                    size: 20,
+                    color: palette.ink,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Text(
+                    'Zagraj',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: palette.onAccent,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.4,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

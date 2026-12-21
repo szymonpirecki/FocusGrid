@@ -23,8 +23,8 @@ void main() {
       await tester.tap(find.text('Zagraj'));
       await tester.pumpAndSettle();
 
-      expect(find.text('3×3'), findsOneWidget);
-      expect(find.text('Szukasz'), findsOneWidget);
+      expect(find.text('SZUKASZ · 3×3'), findsOneWidget);
+      expect(find.text('01'), findsOneWidget);
       expect(find.text('9'), findsOneWidget);
     },
   );

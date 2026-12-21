@@ -1,93 +1,100 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Semantic color tokens for FocusGrid, supporting both light ("Paper Zen")
-/// and warm dark themes via [ThemeExtension].
+/// Semantic color tokens for FocusGrid ("Terminal Wayfinding" visual system).
+///
+/// Light mode uses the Schiphol-inspired signal yellow ground with sign-black
+/// bands and crisp white 2px-bordered tiles. Dark mode inverts into a matte
+/// night-terminal departure board with signal-yellow indicators.
 @immutable
 final class FocusGridPalette extends ThemeExtension<FocusGridPalette> {
-  final Color paper;
+  final Color ground;
+  final Color headerBg;
+  final Color headerInk;
+  final Color headerMuted;
+  final Color headerAccent;
+
   final Color card;
   final Color cardFound;
   final Color border;
-  final Color borderSubtle;
+  final Color borderFound;
 
   final Color ink;
   final Color inkMuted;
-  final Color inkFaded;
+  final Color inkFound;
 
+  final Color badgeBg;
+  final Color badgeInk;
   final Color accent;
-  final Color accentSoft;
-  final Color accentShadow;
-
-  final Color gold;
-  final Color goldSoft;
-  final Color goldBorder;
+  final Color onAccent;
 
   final Color error;
   final Color errorSoft;
-  final Color shadow;
   final Color barrier;
 
   const FocusGridPalette({
-    required this.paper,
+    required this.ground,
+    required this.headerBg,
+    required this.headerInk,
+    required this.headerMuted,
+    required this.headerAccent,
     required this.card,
     required this.cardFound,
     required this.border,
-    required this.borderSubtle,
+    required this.borderFound,
     required this.ink,
     required this.inkMuted,
-    required this.inkFaded,
+    required this.inkFound,
+    required this.badgeBg,
+    required this.badgeInk,
     required this.accent,
-    required this.accentSoft,
-    required this.accentShadow,
-    required this.gold,
-    required this.goldSoft,
-    required this.goldBorder,
+    required this.onAccent,
     required this.error,
     required this.errorSoft,
-    required this.shadow,
     required this.barrier,
   });
 
   static const FocusGridPalette light = FocusGridPalette(
-    paper: Color(0xFFF7F5F0),
+    ground: Color(0xFFF5C400),
+    headerBg: Color(0xFF0B0B0B),
+    headerInk: Color(0xFFFFFFFF),
+    headerMuted: Color(0xFFA3A3A3),
+    headerAccent: Color(0xFFF5C400),
     card: Color(0xFFFFFFFF),
-    cardFound: Color(0xFFEFECE4),
-    border: Color(0xFFE4DED2),
-    borderSubtle: Color(0xFFECE7DC),
-    ink: Color(0xFF1C1917),
-    inkMuted: Color(0xFF635E56),
-    inkFaded: Color(0xFFB5AFA4),
-    accent: Color(0xFF1F5E4B),
-    accentSoft: Color(0xFFE6F0EC),
-    accentShadow: Color(0x221F5E4B),
-    gold: Color(0xFFB7791F),
-    goldSoft: Color(0xFFFDF4E3),
-    goldBorder: Color(0xFFEBD3A7),
-    error: Color(0xFFC83E37),
-    errorSoft: Color(0xFFFCE8E6),
-    shadow: Color(0x0F1C1917),
-    barrier: Color(0x661C1917),
+    cardFound: Color(0xFFE0B200),
+    border: Color(0xFF0B0B0B),
+    borderFound: Color(0xFFC9A000),
+    ink: Color(0xFF0B0B0B),
+    inkMuted: Color(0xFF3A3200),
+    inkFound: Color(0xFF9C7B00),
+    badgeBg: Color(0xFF0B0B0B),
+    badgeInk: Color(0xFFF5C400),
+    accent: Color(0xFF0B0B0B),
+    onAccent: Color(0xFFFFFFFF),
+    error: Color(0xFFD92D20),
+    errorSoft: Color(0xFFFEE4E2),
+    barrier: Color(0x990B0B0B),
   );
 
   static const FocusGridPalette dark = FocusGridPalette(
-    paper: Color(0xFF161513),
-    card: Color(0xFF23211E),
-    cardFound: Color(0xFF1B1917),
-    border: Color(0xFF36332E),
-    borderSubtle: Color(0xFF292622),
-    ink: Color(0xFFF2EFE9),
-    inkMuted: Color(0xFFA8A298),
-    inkFaded: Color(0xFF5C574F),
-    accent: Color(0xFF4EA88C),
-    accentSoft: Color(0xFF1E332C),
-    accentShadow: Color(0x33000000),
-    gold: Color(0xFFE5B35C),
-    goldSoft: Color(0xFF2D2619),
-    goldBorder: Color(0xFF564628),
-    error: Color(0xFFE56B65),
-    errorSoft: Color(0xFF38201F),
-    shadow: Color(0x29000000),
-    barrier: Color(0x99000000),
+    ground: Color(0xFF111111),
+    headerBg: Color(0xFFF5C400),
+    headerInk: Color(0xFF0B0B0B),
+    headerMuted: Color(0xFF3F3500),
+    headerAccent: Color(0xFF0B0B0B),
+    card: Color(0xFF1E1E1E),
+    cardFound: Color(0xFF161616),
+    border: Color(0xFF3E3E3E),
+    borderFound: Color(0xFF262626),
+    ink: Color(0xFFFFFFFF),
+    inkMuted: Color(0xFFA3A3A3),
+    inkFound: Color(0xFF4A4A4A),
+    badgeBg: Color(0xFFF5C400),
+    badgeInk: Color(0xFF0B0B0B),
+    accent: Color(0xFFF5C400),
+    onAccent: Color(0xFF0B0B0B),
+    error: Color(0xFFEF4444),
+    errorSoft: Color(0xFF3B1515),
+    barrier: Color(0xB3000000),
   );
 
   static FocusGridPalette of(BuildContext context) {
@@ -98,43 +105,45 @@ final class FocusGridPalette extends ThemeExtension<FocusGridPalette> {
 
   @override
   FocusGridPalette copyWith({
-    Color? paper,
+    Color? ground,
+    Color? headerBg,
+    Color? headerInk,
+    Color? headerMuted,
+    Color? headerAccent,
     Color? card,
     Color? cardFound,
     Color? border,
-    Color? borderSubtle,
+    Color? borderFound,
     Color? ink,
     Color? inkMuted,
-    Color? inkFaded,
+    Color? inkFound,
+    Color? badgeBg,
+    Color? badgeInk,
     Color? accent,
-    Color? accentSoft,
-    Color? accentShadow,
-    Color? gold,
-    Color? goldSoft,
-    Color? goldBorder,
+    Color? onAccent,
     Color? error,
     Color? errorSoft,
-    Color? shadow,
     Color? barrier,
   }) {
     return FocusGridPalette(
-      paper: paper ?? this.paper,
+      ground: ground ?? this.ground,
+      headerBg: headerBg ?? this.headerBg,
+      headerInk: headerInk ?? this.headerInk,
+      headerMuted: headerMuted ?? this.headerMuted,
+      headerAccent: headerAccent ?? this.headerAccent,
       card: card ?? this.card,
       cardFound: cardFound ?? this.cardFound,
       border: border ?? this.border,
-      borderSubtle: borderSubtle ?? this.borderSubtle,
+      borderFound: borderFound ?? this.borderFound,
       ink: ink ?? this.ink,
       inkMuted: inkMuted ?? this.inkMuted,
-      inkFaded: inkFaded ?? this.inkFaded,
+      inkFound: inkFound ?? this.inkFound,
+      badgeBg: badgeBg ?? this.badgeBg,
+      badgeInk: badgeInk ?? this.badgeInk,
       accent: accent ?? this.accent,
-      accentSoft: accentSoft ?? this.accentSoft,
-      accentShadow: accentShadow ?? this.accentShadow,
-      gold: gold ?? this.gold,
-      goldSoft: goldSoft ?? this.goldSoft,
-      goldBorder: goldBorder ?? this.goldBorder,
+      onAccent: onAccent ?? this.onAccent,
       error: error ?? this.error,
       errorSoft: errorSoft ?? this.errorSoft,
-      shadow: shadow ?? this.shadow,
       barrier: barrier ?? this.barrier,
     );
   }
@@ -143,23 +152,24 @@ final class FocusGridPalette extends ThemeExtension<FocusGridPalette> {
   FocusGridPalette lerp(FocusGridPalette? other, double t) {
     if (other is! FocusGridPalette) return this;
     return FocusGridPalette(
-      paper: Color.lerp(paper, other.paper, t)!,
+      ground: Color.lerp(ground, other.ground, t)!,
+      headerBg: Color.lerp(headerBg, other.headerBg, t)!,
+      headerInk: Color.lerp(headerInk, other.headerInk, t)!,
+      headerMuted: Color.lerp(headerMuted, other.headerMuted, t)!,
+      headerAccent: Color.lerp(headerAccent, other.headerAccent, t)!,
       card: Color.lerp(card, other.card, t)!,
       cardFound: Color.lerp(cardFound, other.cardFound, t)!,
       border: Color.lerp(border, other.border, t)!,
-      borderSubtle: Color.lerp(borderSubtle, other.borderSubtle, t)!,
+      borderFound: Color.lerp(borderFound, other.borderFound, t)!,
       ink: Color.lerp(ink, other.ink, t)!,
       inkMuted: Color.lerp(inkMuted, other.inkMuted, t)!,
-      inkFaded: Color.lerp(inkFaded, other.inkFaded, t)!,
+      inkFound: Color.lerp(inkFound, other.inkFound, t)!,
+      badgeBg: Color.lerp(badgeBg, other.badgeBg, t)!,
+      badgeInk: Color.lerp(badgeInk, other.badgeInk, t)!,
       accent: Color.lerp(accent, other.accent, t)!,
-      accentSoft: Color.lerp(accentSoft, other.accentSoft, t)!,
-      accentShadow: Color.lerp(accentShadow, other.accentShadow, t)!,
-      gold: Color.lerp(gold, other.gold, t)!,
-      goldSoft: Color.lerp(goldSoft, other.goldSoft, t)!,
-      goldBorder: Color.lerp(goldBorder, other.goldBorder, t)!,
+      onAccent: Color.lerp(onAccent, other.onAccent, t)!,
       error: Color.lerp(error, other.error, t)!,
       errorSoft: Color.lerp(errorSoft, other.errorSoft, t)!,
-      shadow: Color.lerp(shadow, other.shadow, t)!,
       barrier: Color.lerp(barrier, other.barrier, t)!,
     );
   }
@@ -174,19 +184,14 @@ abstract final class AppTheme {
       _buildTheme(Brightness.dark, FocusGridPalette.dark);
 
   static ThemeData _buildTheme(Brightness brightness, FocusGridPalette p) {
-    final isDark = brightness == Brightness.dark;
-    final onAccent = isDark ? const Color(0xFF0E201A) : Colors.white;
-
     final colorScheme =
         ColorScheme.fromSeed(
-          seedColor: p.accent,
+          seedColor: const Color(0xFFF5C400),
           brightness: brightness,
         ).copyWith(
           primary: p.accent,
-          onPrimary: onAccent,
-          primaryContainer: p.accentSoft,
-          onPrimaryContainer: p.accent,
-          surface: p.paper,
+          onPrimary: p.onAccent,
+          surface: p.ground,
           onSurface: p.ink,
           onSurfaceVariant: p.inkMuted,
           surfaceContainerLow: p.card,
@@ -199,47 +204,35 @@ abstract final class AppTheme {
     return ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
-      scaffoldBackgroundColor: p.paper,
+      scaffoldBackgroundColor: p.ground,
       extensions: [p],
       appBarTheme: AppBarTheme(
-        backgroundColor: p.paper,
-        foregroundColor: p.ink,
+        backgroundColor: p.headerBg,
+        foregroundColor: p.headerInk,
         surfaceTintColor: Colors.transparent,
-        centerTitle: true,
+        centerTitle: false,
         elevation: 0,
-        titleTextStyle: TextStyle(
-          color: p.ink,
-          fontSize: 18,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.5,
-        ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: p.accent,
-          foregroundColor: onAccent,
+          foregroundColor: p.onAccent,
           elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: p.ink,
           backgroundColor: p.card,
-          side: BorderSide(color: p.border),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
+          side: BorderSide(color: p.border, width: 2),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: p.inkMuted,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
+          foregroundColor: p.ink,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
       ),
     );

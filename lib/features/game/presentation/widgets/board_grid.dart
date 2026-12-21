@@ -3,7 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../domain/board.dart';
 
-/// Responsive square grid displaying all cells of a Schulte [Board].
+/// Responsive square grid displaying all cells of a Schulte [Board]
+/// in the high-contrast Terminal Wayfinding signage grammar.
 class BoardGrid extends StatelessWidget {
   final Board board;
   final int? expectedNumber;
@@ -23,11 +24,11 @@ class BoardGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = FocusGridPalette.of(context);
-    final spacing = board.side >= 6 ? 7.0 : 10.0;
+    final spacing = board.side >= 6 ? 5.0 : 6.0;
 
     final grid = GridView.builder(
       physics: const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.all(2),
+      padding: EdgeInsets.zero,
       itemCount: board.size,
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: board.side,
@@ -56,16 +57,16 @@ class BoardGrid extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           IgnorePointer(ignoring: isLocked, child: grid),
-          // Subtle central fixation dot supporting peripheral-vision training.
+          // Crisp central fixation point supporting peripheral-vision training.
           if (!isLocked)
             IgnorePointer(
               child: ExcludeSemantics(
                 child: Center(
                   child: Container(
-                    width: 7,
-                    height: 7,
+                    width: 8,
+                    height: 8,
                     decoration: BoxDecoration(
-                      color: palette.accent.withAlpha(115),
+                      color: palette.ink.withAlpha(140),
                       shape: BoxShape.circle,
                     ),
                   ),
@@ -115,17 +116,17 @@ class _BoardCellState extends State<_BoardCell> {
 
     final textColor = switch ((widget.isWrong, widget.isFound)) {
       (true, _) => palette.error,
-      (false, true) => palette.inkFaded,
+      (false, true) => palette.inkFound,
       (false, false) => palette.ink,
     };
 
     final borderColor = switch ((widget.isWrong, widget.isFound)) {
       (true, _) => palette.error,
-      (false, true) => palette.borderSubtle,
+      (false, true) => palette.borderFound,
       (false, false) => palette.border,
     };
 
-    final radius = widget.boardSide >= 6 ? 10.0 : 14.0;
+    final radius = widget.boardSide >= 6 ? 5.0 : 6.0;
     final borderRadius = BorderRadius.circular(radius);
 
     return Semantics(
@@ -138,29 +139,20 @@ class _BoardCellState extends State<_BoardCell> {
         scale: _pressed && !reduceMotion ? 0.94 : 1.0,
         duration: reduceMotion
             ? Duration.zero
-            : const Duration(milliseconds: 90),
+            : const Duration(milliseconds: 80),
         curve: Curves.easeOut,
         child: AnimatedContainer(
           duration: reduceMotion
               ? Duration.zero
-              : const Duration(milliseconds: 180),
+              : const Duration(milliseconds: 140),
           curve: Curves.easeOut,
           decoration: BoxDecoration(
             color: backgroundColor,
             borderRadius: borderRadius,
             border: Border.all(
               color: borderColor,
-              width: widget.isWrong ? 1.8 : 1,
+              width: widget.isFound ? 1.5 : 2,
             ),
-            boxShadow: widget.isFound || _pressed
-                ? const []
-                : [
-                    BoxShadow(
-                      color: palette.shadow,
-                      blurRadius: 8,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
           ),
           child: Material(
             color: Colors.transparent,
@@ -176,12 +168,12 @@ class _BoardCellState extends State<_BoardCell> {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Padding(
-                    padding: const EdgeInsets.all(6),
+                    padding: const EdgeInsets.all(4),
                     child: Text(
                       '${widget.value}',
                       style: TextStyle(
                         fontSize: _fontSizeForSide(widget.boardSide),
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w900,
                         color: textColor,
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
@@ -200,7 +192,7 @@ class _BoardCellState extends State<_BoardCell> {
     return switch (side) {
       <= 3 => 38,
       4 => 32,
-      5 => 27,
+      5 => 26,
       _ => 22,
     };
   }
