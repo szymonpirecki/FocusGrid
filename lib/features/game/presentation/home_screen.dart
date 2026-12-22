@@ -580,35 +580,28 @@ class _WayfindingStartButton extends StatelessWidget {
           borderRadius: borderRadius,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-            child: Row(
-              children: [
-                Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    color: palette.ground,
-                    borderRadius: BorderRadius.circular(4),
+            child: Center(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.play_arrow_rounded,
+                    size: 28,
+                    color: palette.onAccent,
                   ),
-                  alignment: Alignment.center,
-                  child: Icon(
-                    Icons.arrow_forward_rounded,
-                    size: 20,
-                    color: palette.ink,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Text(
+                  const SizedBox(width: 9),
+                  Text(
                     'Play',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      height: 1.1,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontSize: 23,
+                      height: 1.05,
                       color: palette.onAccent,
                       fontWeight: FontWeight.w700,
-                      letterSpacing: 0.3,
+                      letterSpacing: 0.2,
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -666,15 +659,14 @@ class _FeedbackSettingsDialog extends StatelessWidget {
                     value: controller.soundEnabled,
                     onChanged: (value) =>
                         unawaited(controller.setSoundEnabled(value)),
+                    footer: _SoundPackDropdownSection(
+                      selectedPack: controller.soundPack,
+                      enabled: controller.soundEnabled,
+                      onChanged: (pack) =>
+                          unawaited(controller.setSoundPack(pack)),
+                    ),
                   ),
-                  const SizedBox(height: 8),
-                  _SoundPackDropdownRow(
-                    selectedPack: controller.soundPack,
-                    enabled: controller.soundEnabled,
-                    onChanged: (pack) =>
-                        unawaited(controller.setSoundPack(pack)),
-                  ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 10),
                   _SettingsToggleRow(
                     switchKey: const Key('settings_haptics_switch'),
                     icon: Icons.vibration_rounded,
@@ -712,6 +704,7 @@ class _SettingsToggleRow extends StatelessWidget {
   final String subtitle;
   final bool value;
   final ValueChanged<bool> onChanged;
+  final Widget? footer;
 
   const _SettingsToggleRow({
     required this.switchKey,
@@ -720,6 +713,7 @@ class _SettingsToggleRow extends StatelessWidget {
     required this.subtitle,
     required this.value,
     required this.onChanged,
+    this.footer,
   });
 
   @override
@@ -734,50 +728,57 @@ class _SettingsToggleRow extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: palette.border, width: 1.2),
       ),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(icon, size: 20, color: palette.ink),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  title,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: palette.ink,
-                  ),
+          Row(
+            children: [
+              Icon(icon, size: 20, color: palette.ink),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      title,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: palette.ink,
+                      ),
+                    ),
+                    Text(
+                      subtitle,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: palette.inkMuted,
+                      ),
+                    ),
+                  ],
                 ),
-                Text(
-                  subtitle,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: palette.inkMuted,
-                  ),
-                ),
-              ],
-            ),
+              ),
+              Switch(
+                key: switchKey,
+                value: value,
+                activeThumbColor: palette.onAccent,
+                activeTrackColor: palette.accent,
+                onChanged: onChanged,
+              ),
+            ],
           ),
-          Switch(
-            key: switchKey,
-            value: value,
-            activeThumbColor: palette.onAccent,
-            activeTrackColor: palette.accent,
-            onChanged: onChanged,
-          ),
+          if (footer != null) ...[const SizedBox(height: 14), footer!],
         ],
       ),
     );
   }
 }
 
-class _SoundPackDropdownRow extends StatelessWidget {
+class _SoundPackDropdownSection extends StatelessWidget {
   final SoundPack selectedPack;
   final bool enabled;
   final ValueChanged<SoundPack> onChanged;
 
-  const _SoundPackDropdownRow({
+  const _SoundPackDropdownSection({
     required this.selectedPack,
     required this.enabled,
     required this.onChanged,
@@ -789,18 +790,13 @@ class _SoundPackDropdownRow extends StatelessWidget {
     final palette = FocusGridPalette.of(context);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
-    return AnimatedOpacity(
-      opacity: enabled ? 1.0 : 0.5,
-      duration: reduceMotion
-          ? Duration.zero
-          : const Duration(milliseconds: 140),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-        decoration: BoxDecoration(
-          color: palette.ground,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: palette.border, width: 1.2),
-        ),
+    return IgnorePointer(
+      ignoring: !enabled,
+      child: AnimatedOpacity(
+        opacity: enabled ? 1.0 : 0.45,
+        duration: reduceMotion
+            ? Duration.zero
+            : const Duration(milliseconds: 140),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
