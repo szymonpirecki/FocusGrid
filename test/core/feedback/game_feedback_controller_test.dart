@@ -149,7 +149,7 @@ void main() {
   });
 
   group('GameFeedbackController', () {
-    test('plays Whisper Linear cues and haptics for gameplay events', () {
+    test('plays default Liquid Plop cues and haptics for gameplay events', () {
       final sound = _RecordingSoundPlayer();
       final haptics = _RecordingHapticPerformer();
       final controller = GameFeedbackController(

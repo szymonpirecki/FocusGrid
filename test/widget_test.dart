@@ -209,6 +209,14 @@ void main() {
 
       expect(feedback.soundEnabled, isFalse);
       expect(feedback.hapticsEnabled, isFalse);
+      expect(
+        tester
+            .widget<DropdownButton<SoundPack>>(
+              find.byKey(const Key('settings_sound_pack_dropdown')),
+            )
+            .onChanged,
+        isNull,
+      );
 
       await tester.tap(find.text('Done'));
       await tester.pumpAndSettle();

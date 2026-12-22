@@ -89,11 +89,12 @@
         }
       };
 
-      // Synchronous Web Audio API synthesizer for all 6 FocusGrid sound packs
-      // (unlocks AudioContext synchronously inside the user's tap gesture for
-      // reliable iOS Safari & Chrome playback).
+      // Synchronous Web Audio API synthesizer for all 6 FocusGrid sound packs.
+      // Uses native DOM capture listeners to unlock AudioContext inside iOS
+      // Safari's trusted user-gesture stack (ahead of Flutter's async gesture arena).
       var audioCtx = null;
       var noiseBuffer = null;
+      var silentBuffer = null;
 
       function ensureAudioContext() {
         var Ctx = window.AudioContext || window.webkitAudioContext;
@@ -105,14 +106,36 @@
             return null;
           }
         }
-        if (audioCtx.state !== 'running') {
-          try {
-            var p = audioCtx.resume();
-            if (p && p.catch) p.catch(function () {});
-          } catch (_) {}
-        }
         return audioCtx;
       }
+
+      function unlockAudioFromGesture() {
+        var ctx = ensureAudioContext();
+        if (!ctx) return;
+        if (ctx.state === 'running') return;
+        try {
+          if (!silentBuffer) {
+            silentBuffer = ctx.createBuffer(1, 1, 22050);
+          }
+          var src = ctx.createBufferSource();
+          src.buffer = silentBuffer;
+          src.connect(ctx.destination);
+          src.start(0);
+        } catch (_) {}
+        try {
+          var p = ctx.resume();
+          if (p && p.catch) p.catch(function () {});
+        } catch (_) {}
+      }
+
+      ['touchstart', 'touchend', 'pointerdown', 'click', 'keydown'].forEach(
+        function (evt) {
+          document.addEventListener(evt, unlockAudioFromGesture, {
+            capture: true,
+            passive: true,
+          });
+        }
+      );
 
       function ensureNoiseBuffer(ctx) {
         if (noiseBuffer) return noiseBuffer;
@@ -287,13 +310,12 @@
       }
 
       window.focusGridUnlockAudio = function () {
+        unlockAudioFromGesture();
         var ctx = ensureAudioContext();
         if (ctx) ensureNoiseBuffer(ctx);
       };
 
-      window.focusGridPlaySound = function (pack, cue) {
-        var ctx = ensureAudioContext();
-        if (!ctx) return;
+      function triggerPackCue(ctx, pack, cue) {
         try {
           var now = ctx.currentTime;
           if (cue === 'tap') {
@@ -307,6 +329,25 @@
             for (var i = 0; i < pitches.length; i++) {
               schedulePackVoice(ctx, pack, now + i * step, pitches[i], gains[i]);
             }
+          }
+        } catch (_) {}
+      }
+
+      window.focusGridPlaySound = function (pack, cue) {
+        var ctx = ensureAudioContext();
+        if (!ctx) return;
+        if (ctx.state === 'running') {
+          triggerPackCue(ctx, pack, cue);
+          return;
+        }
+        try {
+          var p = ctx.resume();
+          if (p && p.then) {
+            p.then(function () {
+              if (ctx.state === 'running') {
+                triggerPackCue(ctx, pack, cue);
+              }
+            }).catch(function () {});
           }
         } catch (_) {}
       };

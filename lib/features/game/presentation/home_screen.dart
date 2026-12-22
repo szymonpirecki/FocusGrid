@@ -555,7 +555,7 @@ class _BestTimeStrip extends StatelessWidget {
   }
 }
 
-/// Full-width primary action styled with the signature edge-locked arrow tile.
+/// Full-width primary Play CTA with a centered play icon and bold label.
 class _WayfindingStartButton extends StatelessWidget {
   final VoidCallback onPressed;
 
