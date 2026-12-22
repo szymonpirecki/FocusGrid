@@ -95,6 +95,14 @@ class BoardGrid extends StatelessWidget {
   }
 }
 
+double _tileBorderRadius(int boardSide) {
+  return switch (boardSide) {
+    <= 4 => 16.0,
+    5 => 14.0,
+    _ => 12.0,
+  };
+}
+
 class _PlaceholderCell extends StatelessWidget {
   final int boardSide;
 
@@ -103,7 +111,7 @@ class _PlaceholderCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = FocusGridPalette.of(context);
-    final radius = boardSide >= 6 ? 5.0 : 6.0;
+    final radius = _tileBorderRadius(boardSide);
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -153,13 +161,13 @@ class _BoardCellState extends State<_BoardCell> {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     final backgroundColor = switch ((widget.isWrong, widget.isFound)) {
-      (true, _) => palette.errorSoft,
+      (true, _) => palette.error,
       (false, true) => palette.cardFound,
       (false, false) => palette.card,
     };
 
     final textColor = switch ((widget.isWrong, widget.isFound)) {
-      (true, _) => palette.error,
+      (true, _) => palette.ink,
       (false, true) => palette.inkFound,
       (false, false) => palette.ink,
     };
@@ -170,7 +178,7 @@ class _BoardCellState extends State<_BoardCell> {
       (false, false) => palette.border,
     };
 
-    final radius = widget.boardSide >= 6 ? 5.0 : 6.0;
+    final radius = _tileBorderRadius(widget.boardSide);
     final borderRadius = BorderRadius.circular(radius);
 
     final isInteractive = !widget.isLocked && !widget.isFound;
@@ -179,8 +187,8 @@ class _BoardCellState extends State<_BoardCell> {
       button: true,
       enabled: isInteractive,
       label: widget.isFound
-          ? 'Liczba ${widget.value}, znaleziona'
-          : 'Liczba ${widget.value}',
+          ? 'Number ${widget.value}, found'
+          : 'Number ${widget.value}',
       child: AnimatedScale(
         scale: _pressed && isInteractive && !reduceMotion ? 0.94 : 1.0,
         duration: reduceMotion
@@ -199,6 +207,15 @@ class _BoardCellState extends State<_BoardCell> {
               color: borderColor,
               width: widget.isFound ? 1.5 : 2,
             ),
+            boxShadow: widget.isWrong
+                ? [
+                    BoxShadow(
+                      color: palette.errorGlow,
+                      blurRadius: 16,
+                      spreadRadius: 2,
+                    ),
+                  ]
+                : null,
           ),
           child: Material(
             color: Colors.transparent,
@@ -226,7 +243,7 @@ class _BoardCellState extends State<_BoardCell> {
                       style: TextStyle(
                         fontSize: _fontSizeForSide(widget.boardSide),
                         height: 1.05,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: textColor,
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),

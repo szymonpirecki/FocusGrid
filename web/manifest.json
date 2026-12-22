@@ -3,9 +3,9 @@
     "short_name": "FocusGrid",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#F5C400",
-    "theme_color": "#0B0B0B",
-    "description": "FocusGrid — Tablica Schultego do treningu koncentracji.",
+    "background_color": "#111111",
+    "theme_color": "#111111",
+    "description": "FocusGrid — Schulte table visual focus training.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

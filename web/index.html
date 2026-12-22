@@ -1,18 +1,18 @@
 <!DOCTYPE html>
-<html lang="pl">
+<html lang="en">
 <head>
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="FocusGrid — Tablica Schultego do treningu koncentracji.">
-  <meta name="theme-color" content="#F5C400">
+  <meta name="description" content="FocusGrid — Schulte table visual focus training.">
+  <meta name="theme-color" content="#111111">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="FocusGrid">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
@@ -20,19 +20,16 @@
   <link rel="icon" type="image/png" href="favicon.png"/>
 
   <title>FocusGrid</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="manifest" href="manifest.json">
   <style>
-    /* Unified wayfinding yellow ground for iOS Safari top and bottom chrome. */
+    /* Unified dark ground for iOS Safari top and bottom chrome. */
     html,
     body {
       margin: 0;
       padding: 0;
       min-height: 100lvh;
-      background-color: #F5C400;
-      font-family: 'Rubik', system-ui, -apple-system, sans-serif;
+      background-color: #111111;
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     }
 
     body {
@@ -41,13 +38,6 @@
       -webkit-user-select: none;
       -webkit-tap-highlight-color: transparent;
       overscroll-behavior: none;
-    }
-
-    @media (prefers-color-scheme: dark) {
-      html,
-      body {
-        background-color: #111111;
-      }
     }
 
     /* Synchronize top status bar and bottom Safari bar with the dimmed modal backdrop. */
@@ -69,11 +59,8 @@
   </style>
   <script>
     (function () {
-      var darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
-
-      function defaultThemeColor() {
-        return darkQuery.matches ? '#111111' : '#F5C400';
-      }
+      var BASE_THEME_COLOR = '#111111';
+      var MODAL_THEME_COLOR = '#181818';
 
       function setThemeColor(color) {
         var meta = document.querySelector('meta[name="theme-color"]');
@@ -85,14 +72,7 @@
         meta.setAttribute('content', color);
       }
 
-      setThemeColor(defaultThemeColor());
-      if (darkQuery.addEventListener) {
-        darkQuery.addEventListener('change', function () {
-          if (!document.documentElement.classList.contains('modal-open')) {
-            setThemeColor(defaultThemeColor());
-          }
-        });
-      }
+      setThemeColor(BASE_THEME_COLOR);
 
       window.focusGridSetModalOpen = function (isOpen) {
         var root = document.documentElement;
@@ -101,12 +81,243 @@
         if (isOpen) {
           root.classList.add('modal-open');
           if (body) body.classList.add('modal-open');
-          setThemeColor('#181818');
+          setThemeColor(MODAL_THEME_COLOR);
         } else {
           root.classList.remove('modal-open');
           if (body) body.classList.remove('modal-open');
-          setThemeColor(defaultThemeColor());
+          setThemeColor(BASE_THEME_COLOR);
         }
+      };
+
+      // Synchronous Web Audio API synthesizer for all 6 FocusGrid sound packs
+      // (unlocks AudioContext synchronously inside the user's tap gesture for
+      // reliable iOS Safari & Chrome playback).
+      var audioCtx = null;
+      var noiseBuffer = null;
+
+      function ensureAudioContext() {
+        var Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return null;
+        if (!audioCtx) {
+          try {
+            audioCtx = new Ctx();
+          } catch (_) {
+            return null;
+          }
+        }
+        if (audioCtx.state !== 'running') {
+          try {
+            var p = audioCtx.resume();
+            if (p && p.catch) p.catch(function () {});
+          } catch (_) {}
+        }
+        return audioCtx;
+      }
+
+      function ensureNoiseBuffer(ctx) {
+        if (noiseBuffer) return noiseBuffer;
+        var sr = ctx.sampleRate || 44100;
+        var len = Math.floor(sr * 0.06);
+        var buf = ctx.createBuffer(1, len, sr);
+        var data = buf.getChannelData(0);
+        for (var i = 0; i < len; i++) {
+          data[i] = Math.random() * 2.0 - 1.0;
+        }
+        noiseBuffer = buf;
+        return noiseBuffer;
+      }
+
+      function schedulePackVoice(ctx, pack, start, pitchMul, gainMul) {
+        if (pack === 'liquid_plop') {
+          var osc = ctx.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(290 * pitchMul, start);
+          osc.frequency.exponentialRampToValueAtTime(560 * pitchMul, start + 0.055);
+          var flt = ctx.createBiquadFilter();
+          flt.type = 'lowpass';
+          flt.frequency.setValueAtTime(1400, start);
+          var g = ctx.createGain();
+          g.gain.setValueAtTime(0.0001, start);
+          g.gain.linearRampToValueAtTime(0.32 * gainMul, start + 0.004);
+          g.gain.exponentialRampToValueAtTime(0.0001, start + 0.068);
+          osc.connect(flt);
+          flt.connect(g);
+          g.connect(ctx.destination);
+          osc.start(start);
+          osc.stop(start + 0.072);
+          return;
+        }
+
+        if (pack === 'zen_stone') {
+          var nSrc = ctx.createBufferSource();
+          nSrc.buffer = ensureNoiseBuffer(ctx);
+          var nFlt = ctx.createBiquadFilter();
+          nFlt.type = 'bandpass';
+          nFlt.frequency.setValueAtTime(950 * pitchMul, start);
+          nFlt.Q.setValueAtTime(1.4, start);
+          var nG = ctx.createGain();
+          nG.gain.setValueAtTime(0.0001, start);
+          nG.gain.linearRampToValueAtTime(0.24 * gainMul, start + 0.0012);
+          nG.gain.exponentialRampToValueAtTime(0.0001, start + 0.018);
+          nSrc.connect(nFlt);
+          nFlt.connect(nG);
+          nG.connect(ctx.destination);
+          nSrc.start(start);
+          nSrc.stop(start + 0.022);
+
+          var wood = ctx.createOscillator();
+          wood.type = 'sine';
+          wood.frequency.setValueAtTime(420 * pitchMul, start);
+          wood.frequency.exponentialRampToValueAtTime(310 * pitchMul, start + 0.045);
+          var wG = ctx.createGain();
+          wG.gain.setValueAtTime(0.0001, start);
+          wG.gain.linearRampToValueAtTime(0.24 * gainMul, start + 0.0015);
+          wG.gain.exponentialRampToValueAtTime(0.0001, start + 0.052);
+          wood.connect(wG);
+          wG.connect(ctx.destination);
+          wood.start(start);
+          wood.stop(start + 0.056);
+
+          var thump = ctx.createOscillator();
+          thump.type = 'sine';
+          thump.frequency.setValueAtTime(155 * pitchMul, start);
+          var tG = ctx.createGain();
+          tG.gain.setValueAtTime(0.0001, start);
+          tG.gain.linearRampToValueAtTime(0.22 * gainMul, start + 0.002);
+          tG.gain.exponentialRampToValueAtTime(0.0001, start + 0.058);
+          thump.connect(tG);
+          tG.connect(ctx.destination);
+          thump.start(start);
+          thump.stop(start + 0.062);
+          return;
+        }
+
+        if (pack === 'hollow_bamboo') {
+          var f0 = 540 * pitchMul;
+          var fund = ctx.createOscillator();
+          fund.type = 'sine';
+          fund.frequency.setValueAtTime(f0, start);
+          var fG = ctx.createGain();
+          fG.gain.setValueAtTime(0.0001, start);
+          fG.gain.linearRampToValueAtTime(0.28 * gainMul, start + 0.0015);
+          fG.gain.exponentialRampToValueAtTime(0.0001, start + 0.062);
+          fund.connect(fG);
+          fG.connect(ctx.destination);
+          fund.start(start);
+          fund.stop(start + 0.066);
+
+          var ov = ctx.createOscillator();
+          ov.type = 'triangle';
+          ov.frequency.setValueAtTime(f0 * 2.42, start);
+          var oG = ctx.createGain();
+          oG.gain.setValueAtTime(0.0001, start);
+          oG.gain.linearRampToValueAtTime(0.11 * gainMul, start + 0.0012);
+          oG.gain.exponentialRampToValueAtTime(0.0001, start + 0.026);
+          ov.connect(oG);
+          oG.connect(ctx.destination);
+          ov.start(start);
+          ov.stop(start + 0.030);
+          return;
+        }
+
+        if (pack === 'watchmaker_dial') {
+          var hi = ctx.createOscillator();
+          hi.type = 'triangle';
+          hi.frequency.setValueAtTime(2650 * pitchMul, start);
+          var hG = ctx.createGain();
+          hG.gain.setValueAtTime(0.0001, start);
+          hG.gain.linearRampToValueAtTime(0.18 * gainMul, start + 0.0006);
+          hG.gain.exponentialRampToValueAtTime(0.0001, start + 0.015);
+          hi.connect(hG);
+          hG.connect(ctx.destination);
+          hi.start(start);
+          hi.stop(start + 0.018);
+
+          var body = ctx.createOscillator();
+          body.type = 'sine';
+          body.frequency.setValueAtTime(1200 * pitchMul, start);
+          var bG = ctx.createGain();
+          bG.gain.setValueAtTime(0.0001, start);
+          bG.gain.linearRampToValueAtTime(0.12 * gainMul, start + 0.0008);
+          bG.gain.exponentialRampToValueAtTime(0.0001, start + 0.020);
+          body.connect(bG);
+          bG.connect(ctx.destination);
+          body.start(start);
+          body.stop(start + 0.024);
+          return;
+        }
+
+        if (pack === 'soft_synth_pop') {
+          var pop = ctx.createOscillator();
+          pop.type = 'sine';
+          pop.frequency.setValueAtTime(360 * pitchMul, start);
+          pop.frequency.exponentialRampToValueAtTime(440 * pitchMul, start + 0.045);
+          var pFlt = ctx.createBiquadFilter();
+          pFlt.type = 'lowpass';
+          pFlt.frequency.setValueAtTime(1600, start);
+          var pG = ctx.createGain();
+          pG.gain.setValueAtTime(0.0001, start);
+          pG.gain.linearRampToValueAtTime(0.28 * gainMul, start + 0.003);
+          pG.gain.exponentialRampToValueAtTime(0.0001, start + 0.056);
+          pop.connect(pFlt);
+          pFlt.connect(pG);
+          pG.connect(ctx.destination);
+          pop.start(start);
+          pop.stop(start + 0.060);
+          return;
+        }
+
+        // Default: whisper_linear (cosy deep muted thock 122 -> 92 Hz)
+        var wh = ctx.createOscillator();
+        wh.type = 'sine';
+        wh.frequency.setValueAtTime(122 * pitchMul, start);
+        wh.frequency.exponentialRampToValueAtTime(92 * pitchMul, start + 0.088);
+        var wFlt = ctx.createBiquadFilter();
+        wFlt.type = 'lowpass';
+        wFlt.frequency.setValueAtTime(380, start);
+        var whG = ctx.createGain();
+        whG.gain.setValueAtTime(0.0001, start);
+        whG.gain.linearRampToValueAtTime(0.36 * gainMul, start + 0.004);
+        whG.gain.exponentialRampToValueAtTime(0.0001, start + 0.095);
+        wh.connect(wFlt);
+        wFlt.connect(whG);
+        whG.connect(ctx.destination);
+        wh.start(start);
+        wh.stop(start + 0.10);
+      }
+
+      window.focusGridUnlockAudio = function () {
+        var ctx = ensureAudioContext();
+        if (ctx) ensureNoiseBuffer(ctx);
+      };
+
+      window.focusGridPlaySound = function (pack, cue) {
+        var ctx = ensureAudioContext();
+        if (!ctx) return;
+        try {
+          var now = ctx.currentTime;
+          if (cue === 'tap') {
+            var pitchMul = 0.96 + Math.random() * 0.08;
+            var gainMul = 0.92 + Math.random() * 0.14;
+            schedulePackVoice(ctx, pack, now, pitchMul, gainMul);
+          } else if (cue === 'newBest') {
+            var step = pack === 'watchmaker_dial' ? 0.076 : 0.082;
+            var pitches = [1.00, 1.12, 1.26, 1.42, 1.60];
+            var gains = [0.78, 0.84, 0.90, 0.96, 1.05];
+            for (var i = 0; i < pitches.length; i++) {
+              schedulePackVoice(ctx, pack, now + i * step, pitches[i], gains[i]);
+            }
+          }
+        } catch (_) {}
+      };
+      window.focusGridVibrate = function (durationMs) {
+        try {
+          if (navigator && typeof navigator.vibrate === 'function') {
+            navigator.vibrate(durationMs);
+            return true;
+          }
+        } catch (_) {}
+        return false;
       };
     })();
   </script>

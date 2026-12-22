@@ -53,10 +53,17 @@ final class GameSession {
 
   bool get isFinished => _finishedElapsed != null;
 
-  bool get isLocked =>
-      !isFinished &&
-      _lockedUntilElapsed != null &&
-      _currentElapsed() < _lockedUntilElapsed!;
+  /// Remaining duration of the active wrong-tap lockout, or [Duration.zero]
+  /// when the board is unlocked or finished.
+  Duration get remainingLockout {
+    if (isFinished || _lockedUntilElapsed == null) {
+      return Duration.zero;
+    }
+    final remaining = _lockedUntilElapsed! - _currentElapsed();
+    return remaining.isNegative ? Duration.zero : remaining;
+  }
+
+  bool get isLocked => remainingLockout > Duration.zero;
 
   Duration get elapsed => _finishedElapsed ?? _currentElapsed();
 

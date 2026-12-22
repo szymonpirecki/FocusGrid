@@ -1,11 +1,67 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:focus_grid/core/feedback/game_feedback_controller.dart';
+import 'package:focus_grid/core/feedback/sound_effect.dart';
 import 'package:focus_grid/features/game/domain/board.dart';
+import 'package:focus_grid/features/game/domain/game_result.dart';
 import 'package:focus_grid/features/game/presentation/play_screen.dart';
 import 'package:focus_grid/features/game/presentation/widgets/board_grid.dart';
+import 'package:focus_grid/features/stats/domain/best_times_repository.dart';
+import 'package:focus_grid/features/stats/domain/record_outcome.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../stats/in_memory_best_times_repository.dart';
+
+final class _ThrowingBestTimesRepository implements BestTimesRepository {
+  @override
+  Future<Duration?> getBestTime(int boardSide) =>
+      Future.error(StateError('storage unavailable'));
+
+  @override
+  Future<RecordOutcome> recordResult(GameResult result) =>
+      Future.error(StateError('storage unavailable'));
+}
+
+final class _SpySoundPlayer implements SoundPlayer {
+  final List<String> played = [];
+
+  @override
+  void unlock() {}
+
+  @override
+  Future<void> playTap(SoundPack pack) async {
+    played.add('tap');
+  }
+
+  @override
+  Future<void> playNewBest(SoundPack pack) async {
+    played.add('newBest');
+  }
+
+  @override
+  Future<void> dispose() async {}
+}
+
+final class _SpyHapticPerformer implements HapticPerformer {
+  final List<HapticCue> performed = [];
+  final List<Duration> sustainedStarted = [];
+  int sustainedStopped = 0;
+
+  @override
+  Future<void> perform(HapticCue cue) async {
+    performed.add(cue);
+  }
+
+  @override
+  void startSustainedVibration(Duration duration) {
+    sustainedStarted.add(duration);
+  }
+
+  @override
+  void stopSustainedVibration() {
+    sustainedStopped++;
+  }
+}
 
 Finder _cellText(String text) {
   return find.descendant(of: find.byType(BoardGrid), matching: find.text(text));
@@ -35,10 +91,16 @@ void main() {
         ),
       );
 
-      // In ready state: placeholder board is blurred, real numbers and reset are hidden.
+      // In ready state: placeholder board is blurred, HUD already shows NEXT [1],
+      // and reset button is hidden.
+      expect(find.text('FocusGrid'), findsOneWidget);
       expect(find.text('START'), findsOneWidget);
-      expect(find.text('2×2'), findsOneWidget);
-      expect(find.text('SZUKASZ:'), findsNothing);
+      expect(find.text('NEXT'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('target_number_value'))).data,
+        '1',
+      );
+      expect(find.text('BEST'), findsNothing);
       expect(find.byIcon(Icons.refresh_rounded), findsNothing);
       expect(_cellText('1'), findsNothing);
 
@@ -52,7 +114,7 @@ void main() {
 
       await _startFromReady(tester);
       expect(find.text('START'), findsNothing);
-      expect(find.text('SZUKASZ:'), findsOneWidget);
+      expect(find.text('NEXT'), findsOneWidget);
       expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
       expect(
         tester.widget<Text>(find.byKey(const Key('target_number_value'))).data,
@@ -69,7 +131,7 @@ void main() {
       await tester.tap(_cellText('2'));
       await tester.pump();
       expect(findBoardBlur().enabled, isTrue);
-      expect(find.text('SZUKASZ:'), findsOneWidget);
+      expect(find.text('NEXT'), findsOneWidget);
 
       // Advance 1s -> lockout clears.
       elapsed += const Duration(seconds: 1);
@@ -85,17 +147,22 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(Dialog), findsOneWidget);
-      expect(find.text('00:04.0'), findsOneWidget);
-      expect(find.text('Średnio: 1.00 s / liczbę'), findsOneWidget);
-      expect(find.text('Zagraj ponownie (2×2)'), findsOneWidget);
-      expect(find.text('Menu główne'), findsOneWidget);
+      expect(find.text('00:04:00'), findsOneWidget);
+      expect(find.text('SPEED'), findsOneWidget);
+      expect(find.text('1.00 s/click'), findsOneWidget);
+      expect(find.text('Play again (2×2)'), findsOneWidget);
+      expect(find.text('Main menu'), findsOneWidget);
 
       // Tapping another board size enters ready state for that size.
       await tester.tap(find.text('3×3'));
       await tester.pumpAndSettle();
 
       expect(find.byType(Dialog), findsNothing);
-      expect(find.text('3×3'), findsOneWidget);
+      expect(find.text('NEXT'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('target_number_value'))).data,
+        '1',
+      );
       expect(find.text('START'), findsOneWidget);
       expect(_cellText('9'), findsNothing);
 
@@ -161,7 +228,7 @@ void main() {
     await tester.pump(PlayScreen.clickThroughGuard);
 
     expect(find.text('START'), findsNothing);
-    expect(find.text('SZUKASZ:'), findsOneWidget);
+    expect(find.text('NEXT'), findsOneWidget);
   });
 
   testWidgets('refresh button returns to ready state', (tester) async {
@@ -190,7 +257,11 @@ void main() {
     await tester.pump();
 
     expect(find.text('START'), findsOneWidget);
-    expect(find.text('SZUKASZ:'), findsNothing);
+    expect(find.text('NEXT'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('target_number_value'))).data,
+      '1',
+    );
     expect(find.byIcon(Icons.refresh_rounded), findsNothing);
 
     await tester.pump(PlayScreen.readyTapBuffer);
@@ -222,15 +293,16 @@ void main() {
       }
       await tester.pumpAndSettle();
 
-      expect(find.text('★ NOWY REKORD! (-0.6 s)'), findsOneWidget);
-      expect(find.text('Średnio: 1.10 s / liczbę'), findsOneWidget);
+      expect(find.text('NEW BEST! (-0.60 s)'), findsOneWidget);
+      expect(find.text('SPEED'), findsOneWidget);
+      expect(find.text('1.10 s/click'), findsOneWidget);
       expect(
         await repo.getBestTime(2),
         const Duration(seconds: 4, milliseconds: 400),
       );
 
-      // Play again and finish slower -> shows delta to record.
-      await tester.tap(find.text('Zagraj ponownie (2×2)'));
+      // Play again and finish slower -> shows 2-column BEST (+0.40s) | SPEED bar.
+      await tester.tap(find.text('Play again (2×2)'));
       await tester.pumpAndSettle();
       expect(find.text('START'), findsOneWidget);
 
@@ -242,21 +314,40 @@ void main() {
       }
       await tester.pumpAndSettle();
 
-      expect(find.text('+0.4 s do rekordu (00:04.4)'), findsOneWidget);
-      expect(find.text('Średnio: 1.20 s / liczbę'), findsOneWidget);
+      expect(
+        find.descendant(of: find.byType(Dialog), matching: find.text('BEST')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(Dialog),
+          matching: find.text('00:04:40'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('+0.40s'), findsOneWidget);
+      expect(find.text('SPEED'), findsOneWidget);
+      expect(find.text('1.20 s/click'), findsOneWidget);
 
-      // Play again and match the normalized record (4420ms -> 4.4s) -> tied record.
-      await tester.tap(find.text('Zagraj ponownie (2×2)'));
+      // Play again and match the normalized record (4404ms -> 4.40s) -> TIED.
+      await tester.tap(find.text('Play again (2×2)'));
       await tester.pumpAndSettle();
       await _startFromReady(tester);
-      elapsed += const Duration(seconds: 4, milliseconds: 420);
+      elapsed += const Duration(seconds: 4, milliseconds: 404);
       for (final n in ['1', '2', '3', '4']) {
         await tester.tap(_cellText(n));
         await tester.pump();
       }
       await tester.pumpAndSettle();
 
-      expect(find.text('Wyrównany rekord (00:04.4)'), findsOneWidget);
+      expect(find.text('TIED'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(Dialog),
+          matching: find.text('00:04:40'),
+        ),
+        findsNWidgets(2),
+      );
     },
   );
 
@@ -272,24 +363,335 @@ void main() {
       );
 
       expect(find.text('START'), findsOneWidget);
-      expect(find.text('Dotknij w dowolnym miejscu'), findsOneWidget);
+      expect(find.text('Tap anywhere'), findsOneWidget);
 
-      final hintBottom = tester
-          .getBottomLeft(find.text('Dotknij w dowolnym miejscu'))
-          .dy;
+      final hintBottom = tester.getBottomLeft(find.text('Tap anywhere')).dy;
       final gridBottom = tester.getBottomLeft(find.byType(BoardGrid)).dy;
       expect(hintBottom, greaterThan(gridBottom));
       expect(hintBottom, lessThan(667));
 
-      // Tap in the open yellow area near the bottom (outside the grid).
+      // Tap in the open area near the bottom (outside the grid).
       await tester.pump(PlayScreen.readyTapBuffer);
       await tester.tapAt(const Offset(40, 620));
       await tester.pump();
       await tester.pump(PlayScreen.clickThroughGuard);
 
       expect(find.text('START'), findsNothing);
-      expect(find.text('Dotknij w dowolnym miejscu'), findsNothing);
-      expect(find.text('SZUKASZ:'), findsOneWidget);
+      expect(find.text('Tap anywhere'), findsNothing);
+      expect(find.text('NEXT'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'retries lockout unlock when Timer fires slightly ahead of monotonic clock',
+    (tester) async {
+      var elapsed = Duration.zero;
+      final board = Board.fromValues(side: 2, values: [3, 1, 4, 2]);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PlayScreen(
+            boardSide: 2,
+            initialBoard: board,
+            elapsedClock: () => elapsed,
+          ),
+        ),
+      );
+
+      await _startFromReady(tester);
+
+      ImageFiltered findBoardBlur() =>
+          tester.widget<ImageFiltered>(find.byType(ImageFiltered));
+
+      // Trigger lockout with wrong tap.
+      await tester.tap(_cellText('2'));
+      await tester.pump();
+      expect(findBoardBlur().enabled, isTrue);
+
+      // Simulate Timer firing 20ms ahead of the monotonic clock.
+      elapsed += const Duration(milliseconds: 980);
+      await tester.pump(const Duration(seconds: 1));
+      expect(findBoardBlur().enabled, isTrue);
+
+      // Once the monotonic clock catches up, the scheduled retry clears blur.
+      elapsed += const Duration(milliseconds: 20);
+      await tester.pump(const Duration(milliseconds: 20));
+      expect(findBoardBlur().enabled, isFalse);
+    },
+  );
+
+  testWidgets(
+    'still shows result dialog when bestTimesRepository throws on save',
+    (tester) async {
+      var elapsed = Duration.zero;
+      final board = Board.fromValues(side: 2, values: [1, 2, 3, 4]);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PlayScreen(
+            boardSide: 2,
+            initialBoard: board,
+            elapsedClock: () => elapsed,
+            bestTimesRepository: _ThrowingBestTimesRepository(),
+          ),
+        ),
+      );
+
+      await _startFromReady(tester);
+
+      elapsed += const Duration(seconds: 3, milliseconds: 200);
+      for (final n in ['1', '2', '3', '4']) {
+        await tester.tap(_cellText(n));
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+
+      expect(find.byType(Dialog), findsOneWidget);
+      expect(find.text('00:03:20'), findsOneWidget);
+      expect(find.text('NEW BEST!'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'HUD displays stored record in two lines and 0->100% progress bar without numeric counters',
+    (tester) async {
+      var elapsed = Duration.zero;
+      final repo = InMemoryBestTimesRepository({
+        2: const Duration(seconds: 5, milliseconds: 400),
+      });
+      final board = Board.fromValues(side: 2, values: [1, 2, 3, 4]);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PlayScreen(
+            boardSide: 2,
+            initialBoard: board,
+            elapsedClock: () => elapsed,
+            bestTimesRepository: repo,
+          ),
+        ),
+      );
+      await tester.pump();
+
+      double progressFill() => tester
+          .widget<AnimatedFractionallySizedBox>(
+            find.descendant(
+              of: find.byKey(const Key('hud_progress_bar')),
+              matching: find.byType(AnimatedFractionallySizedBox),
+            ),
+          )
+          .widthFactor!;
+
+      expect(find.text('FocusGrid'), findsOneWidget);
+      expect(find.text('BEST'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('hud_record_text'))).data,
+        '00:05:40',
+      );
+      expect(find.text('2×2 · 0/4'), findsNothing);
+      expect(progressFill(), 0.0);
+
+      await _startFromReady(tester);
+      expect(find.text('NEXT'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('target_number_value'))).data,
+        '1',
+      );
+
+      await tester.tap(_cellText('1'));
+      await tester.pump();
+      expect(progressFill(), 0.25);
+
+      await tester.tap(_cellText('2'));
+      await tester.pump();
+      expect(progressFill(), 0.5);
+
+      elapsed += const Duration(seconds: 4);
+      await tester.tap(_cellText('3'));
+      await tester.pump();
+      await tester.tap(_cellText('4'));
+      await tester.pump();
+
+      expect(progressFill(), 1.0);
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    '6x6 board and enlarged HUD card fit cleanly on 375x667 without overflow',
+    (tester) async {
+      tester.view.physicalSize = const Size(375, 667);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final repo = InMemoryBestTimesRepository({
+        6: const Duration(seconds: 42, milliseconds: 300),
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(home: PlayScreen(boardSide: 6, bestTimesRepository: repo)),
+      );
+      await tester.pump();
+      await _startFromReady(tester);
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('BEST'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('hud_record_text'))).data,
+        '00:42:30',
+      );
+
+      final gridRect = tester.getRect(find.byType(BoardGrid));
+      expect(gridRect.top, greaterThan(0));
+      expect(gridRect.bottom, lessThan(667));
+      expect(gridRect.width, closeTo(gridRect.height, 1.0));
+    },
+  );
+
+  testWidgets(
+    'PlayScreen triggers Whisper Linear cues, skips extra finish sound on non-record, and plays newBest on record',
+    (tester) async {
+      var elapsed = Duration.zero;
+      final spySound = _SpySoundPlayer();
+      final feedback = GameFeedbackController(soundPlayer: spySound);
+      addTearDown(feedback.dispose);
+
+      // Existing 2s record so the first run (4s) is NOT a new best.
+      final repo = InMemoryBestTimesRepository({2: const Duration(seconds: 2)});
+      final board = Board.fromValues(side: 2, values: [1, 2, 3, 4]);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PlayScreen(
+            boardSide: 2,
+            initialBoard: board,
+            elapsedClock: () => elapsed,
+            bestTimesRepository: repo,
+            feedbackController: feedback,
+          ),
+        ),
+      );
+
+      await _startFromReady(tester);
+      // Start does not play sound (sound only on correct tiles and new best).
+      expect(spySound.played, isEmpty);
+
+      // Wrong tap triggers vibration only (no error sound).
+      await tester.tap(_cellText('2'));
+      await tester.pump();
+      expect(spySound.played, isEmpty);
+
+      elapsed += const Duration(seconds: 1);
+      await tester.pump(const Duration(seconds: 1));
+
+      // Mute sound via top-bar toggle -> hit produces no sound.
+      await tester.tap(find.byKey(const Key('play_sound_toggle')));
+      await tester.pump();
+      await tester.tap(_cellText('1'));
+      await tester.pump();
+      expect(spySound.played, isEmpty);
+
+      // Unmute sound (plays preview tap) and finish slower than 2s record ->
+      // only correct tile taps play, NO extra finish/newBest sound.
+      await tester.tap(find.byKey(const Key('play_sound_toggle')));
+      await tester.pump();
+      elapsed += const Duration(seconds: 3);
+      for (final n in ['2', '3', '4']) {
+        await tester.tap(_cellText(n));
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+
+      expect(spySound.played, [
+        'tap', // preview on unmute
+        'tap', // 2
+        'tap', // 3
+        'tap', // 4 (final tile, no extra finish sound)
+      ]);
+
+      // Beat the 2s record on the next round -> plays taps + newBest arpeggio!
+      spySound.played.clear();
+      await tester.tap(find.text('Play again (2×2)'));
+      await tester.pumpAndSettle();
+      await _startFromReady(tester);
+      elapsed += const Duration(seconds: 1);
+      for (final n in ['1', '2', '3', '4']) {
+        await tester.tap(_cellText(n));
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+
+      expect(spySound.played, [
+        'tap', // 1
+        'tap', // 2
+        'tap', // 3
+        'tap', // 4
+        'newBest', // warm arpeggio on new best
+      ]);
+    },
+  );
+
+  testWidgets(
+    'lockout fires periodic haptic pulses and stops cleanly on unlock, restart, and dispose',
+    (tester) async {
+      var elapsed = Duration.zero;
+      final spyHaptics = _SpyHapticPerformer();
+      final feedback = GameFeedbackController(hapticPerformer: spyHaptics);
+      addTearDown(feedback.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PlayScreen(
+            boardSide: 2,
+            initialBoard: Board.fromValues(side: 2, values: [3, 1, 4, 2]),
+            elapsedClock: () => elapsed,
+            feedbackController: feedback,
+          ),
+        ),
+      );
+
+      await _startFromReady(tester);
+      spyHaptics.performed.clear();
+
+      // Trigger lockout -> initial heavy impact + sustained start + periodic pulses.
+      await tester.tap(_cellText('2'));
+      await tester.pump();
+      expect(spyHaptics.sustainedStarted, [const Duration(seconds: 1)]);
+      expect(spyHaptics.performed, [HapticCue.heavy]);
+
+      elapsed += const Duration(milliseconds: 270);
+      await tester.pump(const Duration(milliseconds: 270));
+      expect(spyHaptics.performed.length, greaterThanOrEqualTo(4));
+
+      // Lockout expires -> sustained stop called and no further pulses fire.
+      elapsed += const Duration(milliseconds: 730);
+      await tester.pump(const Duration(milliseconds: 730));
+      final stoppedAfterUnlock = spyHaptics.sustainedStopped;
+      final pulsesAfterUnlock = spyHaptics.performed.length;
+      expect(stoppedAfterUnlock, greaterThanOrEqualTo(1));
+
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(spyHaptics.performed.length, pulsesAfterUnlock);
+
+      // Trigger lockout again, then interrupt via restart -> stops immediately.
+      await tester.tap(_cellText('2'));
+      await tester.pump();
+      final stopsBeforeRestart = spyHaptics.sustainedStopped;
+      await tester.tap(find.byIcon(Icons.refresh_rounded));
+      await tester.pump();
+      expect(spyHaptics.sustainedStopped, greaterThan(stopsBeforeRestart));
+
+      final pulsesAfterRestart = spyHaptics.performed.length;
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(spyHaptics.performed.length, pulsesAfterRestart);
+
+      // Disposing during active lockout cancels timer and stops sustained vibration.
+      await _startFromReady(tester);
+      await tester.tap(_cellText('2'));
+      await tester.pump();
+      final stopsBeforeDispose = spyHaptics.sustainedStopped;
+      await tester.pumpWidget(const MaterialApp(home: SizedBox.shrink()));
+      expect(spyHaptics.sustainedStopped, greaterThan(stopsBeforeDispose));
     },
   );
 }

@@ -37,8 +37,23 @@ void main() {
       );
 
       expect(outcome.isNewRecord, isFalse);
+      expect(outcome.isFirstRecord, isFalse);
+      expect(outcome.previousBest, const Duration(seconds: 15));
       expect(outcome.bestTime, const Duration(seconds: 15));
       expect(outcome.delta, const Duration(milliseconds: 400));
+    });
+
+    test('treats exact tie as non-record with zero delta', () {
+      final outcome = RecordOutcome.evaluate(
+        elapsed: const Duration(seconds: 15),
+        previousBest: const Duration(seconds: 15),
+      );
+
+      expect(outcome.isNewRecord, isFalse);
+      expect(outcome.isFirstRecord, isFalse);
+      expect(outcome.previousBest, const Duration(seconds: 15));
+      expect(outcome.bestTime, const Duration(seconds: 15));
+      expect(outcome.delta, Duration.zero);
     });
   });
 
@@ -87,6 +102,47 @@ void main() {
         await repo.getBestTime(5),
         const Duration(seconds: 18, milliseconds: 500),
       );
+    });
+
+    test(
+      'ignores negative stored values and overwrites them on next run',
+      () async {
+        SharedPreferences.setMockInitialValues({'best_time_ms_5': -250});
+        final repo = SharedPrefsBestTimesRepository();
+        final now = DateTime.utc(2026, 12, 22, 18, 0);
+
+        expect(await repo.getBestTime(5), isNull);
+
+        final outcome = await repo.recordResult(
+          GameResult(
+            boardSide: 5,
+            elapsed: const Duration(seconds: 12),
+            completedAt: now,
+          ),
+        );
+
+        expect(outcome.isNewRecord, isTrue);
+        expect(outcome.isFirstRecord, isTrue);
+        expect(await repo.getBestTime(5), const Duration(seconds: 12));
+      },
+    );
+
+    test('does not overwrite stored value on an exact tie', () async {
+      SharedPreferences.setMockInitialValues({'best_time_ms_4': 9500});
+      final repo = SharedPrefsBestTimesRepository();
+      final now = DateTime.utc(2026, 12, 22, 18, 0);
+
+      final outcome = await repo.recordResult(
+        GameResult(
+          boardSide: 4,
+          elapsed: const Duration(milliseconds: 9500),
+          completedAt: now,
+        ),
+      );
+
+      expect(outcome.isNewRecord, isFalse);
+      expect(outcome.delta, Duration.zero);
+      expect(await repo.getBestTime(4), const Duration(milliseconds: 9500));
     });
   });
 }

@@ -2,9 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 /// Semantic color tokens for FocusGrid ("Terminal Wayfinding" visual system).
 ///
-/// Light mode uses the Schiphol-inspired signal yellow ground with sign-black
-/// bands and crisp white 2px-bordered tiles. Dark mode inverts into a matte
-/// night-terminal departure board with signal-yellow indicators.
+/// Uses a matte night-terminal departure board palette (`#111111` ground,
+/// `#1E1E1E` tiles) paired with Schiphol-inspired signal yellow (`#F5C400`)
+/// headers, accents, and indicators.
 @immutable
 final class FocusGridPalette extends ThemeExtension<FocusGridPalette> {
   final Color ground;
@@ -28,7 +28,9 @@ final class FocusGridPalette extends ThemeExtension<FocusGridPalette> {
   final Color onAccent;
 
   final Color error;
-  final Color errorSoft;
+  final Color errorGlow;
+  final Color lockoutTint;
+  final Color surfaceElevated;
   final Color barrier;
 
   const FocusGridPalette({
@@ -49,31 +51,11 @@ final class FocusGridPalette extends ThemeExtension<FocusGridPalette> {
     required this.accent,
     required this.onAccent,
     required this.error,
-    required this.errorSoft,
+    required this.errorGlow,
+    required this.lockoutTint,
+    required this.surfaceElevated,
     required this.barrier,
   });
-
-  static const FocusGridPalette light = FocusGridPalette(
-    ground: Color(0xFFF5C400),
-    headerBg: Color(0xFF0B0B0B),
-    headerInk: Color(0xFFFFFFFF),
-    headerMuted: Color(0xFFA3A3A3),
-    headerAccent: Color(0xFFF5C400),
-    card: Color(0xFFFFFFFF),
-    cardFound: Color(0xFFE0B200),
-    border: Color(0xFF0B0B0B),
-    borderFound: Color(0xFFC9A000),
-    ink: Color(0xFF0B0B0B),
-    inkMuted: Color(0xFF3A3200),
-    inkFound: Color(0xFF9C7B00),
-    badgeBg: Color(0xFF0B0B0B),
-    badgeInk: Color(0xFFF5C400),
-    accent: Color(0xFF0B0B0B),
-    onAccent: Color(0xFFFFFFFF),
-    error: Color(0xFFD92D20),
-    errorSoft: Color(0xFFFEE4E2),
-    barrier: Color(0xEB181818),
-  );
 
   static const FocusGridPalette dark = FocusGridPalette(
     ground: Color(0xFF111111),
@@ -92,15 +74,15 @@ final class FocusGridPalette extends ThemeExtension<FocusGridPalette> {
     badgeInk: Color(0xFF0B0B0B),
     accent: Color(0xFFF5C400),
     onAccent: Color(0xFF0B0B0B),
-    error: Color(0xFFEF4444),
-    errorSoft: Color(0xFF3B1515),
+    error: Color(0xFFFF3B30),
+    errorGlow: Color(0xCCFF3B30),
+    lockoutTint: Color(0x881C1C1C),
+    surfaceElevated: Color(0xFF181818),
     barrier: Color(0xEB181818),
   );
 
   static FocusGridPalette of(BuildContext context) {
-    final ext = Theme.of(context).extension<FocusGridPalette>();
-    if (ext != null) return ext;
-    return Theme.of(context).brightness == Brightness.dark ? dark : light;
+    return Theme.of(context).extension<FocusGridPalette>() ?? dark;
   }
 
   @override
@@ -122,7 +104,9 @@ final class FocusGridPalette extends ThemeExtension<FocusGridPalette> {
     Color? accent,
     Color? onAccent,
     Color? error,
-    Color? errorSoft,
+    Color? errorGlow,
+    Color? lockoutTint,
+    Color? surfaceElevated,
     Color? barrier,
   }) {
     return FocusGridPalette(
@@ -143,7 +127,9 @@ final class FocusGridPalette extends ThemeExtension<FocusGridPalette> {
       accent: accent ?? this.accent,
       onAccent: onAccent ?? this.onAccent,
       error: error ?? this.error,
-      errorSoft: errorSoft ?? this.errorSoft,
+      errorGlow: errorGlow ?? this.errorGlow,
+      lockoutTint: lockoutTint ?? this.lockoutTint,
+      surfaceElevated: surfaceElevated ?? this.surfaceElevated,
       barrier: barrier ?? this.barrier,
     );
   }
@@ -169,17 +155,16 @@ final class FocusGridPalette extends ThemeExtension<FocusGridPalette> {
       accent: Color.lerp(accent, other.accent, t)!,
       onAccent: Color.lerp(onAccent, other.onAccent, t)!,
       error: Color.lerp(error, other.error, t)!,
-      errorSoft: Color.lerp(errorSoft, other.errorSoft, t)!,
+      errorGlow: Color.lerp(errorGlow, other.errorGlow, t)!,
+      lockoutTint: Color.lerp(lockoutTint, other.lockoutTint, t)!,
+      surfaceElevated: Color.lerp(surfaceElevated, other.surfaceElevated, t)!,
       barrier: Color.lerp(barrier, other.barrier, t)!,
     );
   }
 }
 
-/// Centralized Material 3 theme definitions for FocusGrid.
+/// Centralized Material 3 theme definition for FocusGrid (dark-only).
 abstract final class AppTheme {
-  static ThemeData light() =>
-      _buildTheme(Brightness.light, FocusGridPalette.light);
-
   static ThemeData dark() =>
       _buildTheme(Brightness.dark, FocusGridPalette.dark);
 
@@ -203,7 +188,7 @@ abstract final class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
-      fontFamily: 'Rubik',
+      fontFamily: 'Plus Jakarta Sans',
       fontFamilyFallback: const ['system-ui', 'sans-serif'],
       colorScheme: colorScheme,
       scaffoldBackgroundColor: p.ground,
