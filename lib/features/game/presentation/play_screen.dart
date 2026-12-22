@@ -704,36 +704,43 @@ class _PlayTopBar extends StatelessWidget {
                                             ),
                                       ),
                                       const SizedBox(width: 14),
-                                      Container(
-                                        constraints: const BoxConstraints(
-                                          minWidth: 54,
-                                          minHeight: 46,
-                                        ),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                          vertical: 4,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: palette.badgeBg,
-                                          borderRadius: BorderRadius.circular(
-                                            11,
+                                      SizedBox.square(
+                                        dimension: 48,
+                                        child: DecoratedBox(
+                                          decoration: BoxDecoration(
+                                            color: palette.badgeBg,
+                                            borderRadius: BorderRadius.circular(
+                                              12,
+                                            ),
                                           ),
-                                        ),
-                                        alignment: Alignment.center,
-                                        child: Text(
-                                          targetLabel,
-                                          key: const Key('target_number_value'),
-                                          textAlign: TextAlign.center,
-                                          style: theme.textTheme.headlineSmall
-                                              ?.copyWith(
-                                                fontSize: 25,
-                                                height: 1.0,
-                                                fontWeight: FontWeight.w800,
-                                                color: palette.badgeInk,
-                                                fontFeatures: const [
-                                                  FontFeature.tabularFigures(),
-                                                ],
+                                          child: Padding(
+                                            padding: const EdgeInsets.all(4),
+                                            child: Center(
+                                              child: FittedBox(
+                                                fit: BoxFit.scaleDown,
+                                                child: Text(
+                                                  targetLabel,
+                                                  key: const Key(
+                                                    'target_number_value',
+                                                  ),
+                                                  textAlign: TextAlign.center,
+                                                  style: theme
+                                                      .textTheme
+                                                      .headlineSmall
+                                                      ?.copyWith(
+                                                        fontSize: 24,
+                                                        height: 1.0,
+                                                        fontWeight:
+                                                            FontWeight.w800,
+                                                        color: palette.badgeInk,
+                                                        fontFeatures: const [
+                                                          FontFeature.tabularFigures(),
+                                                        ],
+                                                      ),
+                                                ),
                                               ),
+                                            ),
+                                          ),
                                         ),
                                       ),
                                     ],
