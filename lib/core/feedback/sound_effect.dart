@@ -12,12 +12,12 @@ enum SoundPack {
 
   const SoundPack(this.id, this.displayName);
 
-  /// Resolves a stored pack identifier, safely falling back to [whisperLinear].
+  /// Resolves a stored pack identifier, safely falling back to [liquidPlop].
   static SoundPack fromId(String? id) {
     for (final pack in values) {
       if (pack.id == id) return pack;
     }
-    return SoundPack.whisperLinear;
+    return SoundPack.liquidPlop;
   }
 }
 

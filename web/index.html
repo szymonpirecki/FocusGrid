@@ -128,23 +128,23 @@
       }
 
       function schedulePackVoice(ctx, pack, start, pitchMul, gainMul) {
-        if (pack === 'liquid_plop') {
-          var osc = ctx.createOscillator();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(290 * pitchMul, start);
-          osc.frequency.exponentialRampToValueAtTime(560 * pitchMul, start + 0.055);
-          var flt = ctx.createBiquadFilter();
-          flt.type = 'lowpass';
-          flt.frequency.setValueAtTime(1400, start);
-          var g = ctx.createGain();
-          g.gain.setValueAtTime(0.0001, start);
-          g.gain.linearRampToValueAtTime(0.32 * gainMul, start + 0.004);
-          g.gain.exponentialRampToValueAtTime(0.0001, start + 0.068);
-          osc.connect(flt);
-          flt.connect(g);
-          g.connect(ctx.destination);
-          osc.start(start);
-          osc.stop(start + 0.072);
+        if (pack === 'whisper_linear') {
+          var wh = ctx.createOscillator();
+          wh.type = 'sine';
+          wh.frequency.setValueAtTime(122 * pitchMul, start);
+          wh.frequency.exponentialRampToValueAtTime(92 * pitchMul, start + 0.088);
+          var wFlt = ctx.createBiquadFilter();
+          wFlt.type = 'lowpass';
+          wFlt.frequency.setValueAtTime(380, start);
+          var whG = ctx.createGain();
+          whG.gain.setValueAtTime(0.0001, start);
+          whG.gain.linearRampToValueAtTime(0.36 * gainMul, start + 0.004);
+          whG.gain.exponentialRampToValueAtTime(0.0001, start + 0.095);
+          wh.connect(wFlt);
+          wFlt.connect(whG);
+          whG.connect(ctx.destination);
+          wh.start(start);
+          wh.stop(start + 0.10);
           return;
         }
 
@@ -267,23 +267,23 @@
           return;
         }
 
-        // Default: whisper_linear (cosy deep muted thock 122 -> 92 Hz)
-        var wh = ctx.createOscillator();
-        wh.type = 'sine';
-        wh.frequency.setValueAtTime(122 * pitchMul, start);
-        wh.frequency.exponentialRampToValueAtTime(92 * pitchMul, start + 0.088);
-        var wFlt = ctx.createBiquadFilter();
-        wFlt.type = 'lowpass';
-        wFlt.frequency.setValueAtTime(380, start);
-        var whG = ctx.createGain();
-        whG.gain.setValueAtTime(0.0001, start);
-        whG.gain.linearRampToValueAtTime(0.36 * gainMul, start + 0.004);
-        whG.gain.exponentialRampToValueAtTime(0.0001, start + 0.095);
-        wh.connect(wFlt);
-        wFlt.connect(whG);
-        whG.connect(ctx.destination);
-        wh.start(start);
-        wh.stop(start + 0.10);
+        // Default: liquid_plop (soft round water-drop plop 290 -> 560 Hz)
+        var osc = ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(290 * pitchMul, start);
+        osc.frequency.exponentialRampToValueAtTime(560 * pitchMul, start + 0.055);
+        var flt = ctx.createBiquadFilter();
+        flt.type = 'lowpass';
+        flt.frequency.setValueAtTime(1400, start);
+        var g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, start);
+        g.gain.linearRampToValueAtTime(0.32 * gainMul, start + 0.004);
+        g.gain.exponentialRampToValueAtTime(0.0001, start + 0.068);
+        osc.connect(flt);
+        flt.connect(g);
+        g.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + 0.072);
       }
 
       window.focusGridUnlockAudio = function () {

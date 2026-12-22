@@ -111,20 +111,17 @@ void main() {
       SharedPreferences.setMockInitialValues({});
     });
 
-    test(
-      'returns Whisper Linear sound and haptics enabled by default',
-      () async {
-        final repo = SharedPrefsFeedbackSettingsRepository();
-        expect(
-          await repo.load(),
-          const FeedbackSettings(
-            soundEnabled: true,
-            hapticsEnabled: true,
-            soundPack: SoundPack.whisperLinear,
-          ),
-        );
-      },
-    );
+    test('returns Liquid Plop sound and haptics enabled by default', () async {
+      final repo = SharedPrefsFeedbackSettingsRepository();
+      expect(
+        await repo.load(),
+        const FeedbackSettings(
+          soundEnabled: true,
+          hapticsEnabled: true,
+          soundPack: SoundPack.liquidPlop,
+        ),
+      );
+    });
 
     test('persists updated sound, pack, and haptics preferences', () async {
       final repo = SharedPrefsFeedbackSettingsRepository();
@@ -139,14 +136,14 @@ void main() {
     });
 
     test(
-      'falls back safely to Whisper Linear on unknown stored pack id',
+      'falls back safely to Liquid Plop on unknown stored pack id',
       () async {
         SharedPreferences.setMockInitialValues({
           'focus_grid_sound_pack': 'unknown_legacy_pack',
         });
         final repo = SharedPrefsFeedbackSettingsRepository();
         final loaded = await repo.load();
-        expect(loaded.soundPack, SoundPack.whisperLinear);
+        expect(loaded.soundPack, SoundPack.liquidPlop);
       },
     );
   });
@@ -174,9 +171,9 @@ void main() {
 
       expect(sound.unlockCalls, 3);
       expect(sound.events, [
-        'whisper_linear:tap',
-        'whisper_linear:tap',
-        'whisper_linear:newBest',
+        'liquid_plop:tap',
+        'liquid_plop:tap',
+        'liquid_plop:newBest',
       ]);
       expect(haptics.performed, [
         HapticCue.selection,
@@ -211,7 +208,7 @@ void main() {
         await controller.setSoundEnabled(true);
         await controller.setHapticsEnabled(false);
         controller.onMiss();
-        expect(sound.events, ['whisper_linear:tap']);
+        expect(sound.events, ['liquid_plop:tap']);
         expect(haptics.performed, [HapticCue.light]);
 
         // Re-enabling haptics triggers a confirmation selection pulse.
@@ -241,7 +238,7 @@ void main() {
 
         expect(controller.soundEnabled, isFalse);
         expect(controller.hapticsEnabled, isFalse);
-        expect(controller.soundPack, SoundPack.whisperLinear);
+        expect(controller.soundPack, SoundPack.liquidPlop);
         expect(notifications, 1);
       },
     );
@@ -327,10 +324,10 @@ void main() {
         );
         addTearDown(controller.dispose);
 
-        await controller.setSoundPack(SoundPack.liquidPlop);
-        expect(controller.soundPack, SoundPack.liquidPlop);
-        expect(sound.events, ['liquid_plop:tap']);
-        expect((await repo.load()).soundPack, SoundPack.liquidPlop);
+        await controller.setSoundPack(SoundPack.whisperLinear);
+        expect(controller.soundPack, SoundPack.whisperLinear);
+        expect(sound.events, ['whisper_linear:tap']);
+        expect((await repo.load()).soundPack, SoundPack.whisperLinear);
 
         await controller.setSoundEnabled(false);
         sound.events.clear();

@@ -194,14 +194,14 @@ void main() {
       expect(find.text('Settings'), findsOneWidget);
       expect(feedback.soundEnabled, isTrue);
       expect(feedback.hapticsEnabled, isTrue);
-      expect(feedback.soundPack, SoundPack.whisperLinear);
+      expect(feedback.soundPack, SoundPack.liquidPlop);
 
       // Select another sound pack from the dropdown.
       await tester.tap(find.byKey(const Key('settings_sound_pack_dropdown')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Liquid Plop').last);
+      await tester.tap(find.text('Zen Stone').last);
       await tester.pumpAndSettle();
-      expect(feedback.soundPack, SoundPack.liquidPlop);
+      expect(feedback.soundPack, SoundPack.zenStone);
 
       await tester.tap(find.byKey(const Key('settings_sound_switch')));
       await tester.tap(find.byKey(const Key('settings_haptics_switch')));

@@ -9,7 +9,7 @@ final class FeedbackSettings {
   const FeedbackSettings({
     this.soundEnabled = true,
     this.hapticsEnabled = true,
-    this.soundPack = SoundPack.whisperLinear,
+    this.soundPack = SoundPack.liquidPlop,
   });
 
   FeedbackSettings copyWith({
