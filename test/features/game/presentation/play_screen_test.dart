@@ -336,7 +336,7 @@ void main() {
       expect(find.text('SPEED'), findsOneWidget);
       expect(find.text('1.20 s/click'), findsOneWidget);
 
-      // Play again and match the normalized record (4404ms -> 4.40s) -> TIED.
+      // Play again and match the normalized record (4404ms -> 4.40s) -> +0.
       await tester.tap(find.text('Play again (2×2)'));
       await tester.pumpAndSettle();
       await _startFromReady(tester);
@@ -347,7 +347,7 @@ void main() {
       }
       await tester.pumpAndSettle();
 
-      expect(find.text('TIED'), findsOneWidget);
+      expect(find.text('+0'), findsOneWidget);
       expect(
         find.descendant(
           of: find.byType(Dialog),

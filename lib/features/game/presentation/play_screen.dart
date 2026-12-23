@@ -1202,7 +1202,7 @@ class _ResultStatsSection extends StatelessWidget {
     final normalizedBest = normalizeToCentiseconds(record.bestTime);
     final delta = elapsed - normalizedBest;
     final compactDelta = delta <= Duration.zero
-        ? 'TIED'
+        ? '+0'
         : formatCompactDelta(delta);
 
     return Container(
