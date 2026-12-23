@@ -222,5 +222,100 @@ void main() {
         },
       );
     });
+
+    group('GameMode.ghost', () {
+      test('hides numbers right after tapping 1, ignores empty cells, reveals temporarily on miss, and finishes at K', () {
+        final sequence = Board.generateSequence(side: 3, mode: GameMode.ghost);
+        final board = Board.fromCells(
+          side: 3,
+          mode: GameMode.ghost,
+          cells: [
+            sequence[0],
+            null,
+            sequence[1],
+            null,
+            sequence[2],
+            null,
+            sequence[3],
+            null,
+            sequence[4],
+          ],
+        );
+        var ghostElapsed = Duration.zero;
+        final ghostSession = GameSession(
+          board: board,
+          elapsedClock: () => ghostElapsed,
+          wallClock: () => completedAt,
+        );
+
+        // Before tapping 1, all K numbers are visible.
+        expect(ghostSession.numbersHidden, isFalse);
+        expect(ghostSession.shouldHideUnfoundNumbers, isFalse);
+        expect(ghostSession.expectedNumber, 1);
+
+        // Empty cell taps are ignored and never lock the board.
+        expect(ghostSession.tapCell(null), TapResult.ignored);
+        expect(ghostSession.isLocked, isFalse);
+        expect(ghostSession.numbersHidden, isFalse);
+
+        // Tapping 1 enables hidden-numbers phase.
+        ghostElapsed += const Duration(seconds: 1);
+        expect(ghostSession.tapCell(sequence[0]), TapResult.hit);
+        expect(ghostSession.numbersHidden, isTrue);
+        expect(ghostSession.shouldHideUnfoundNumbers, isTrue);
+        expect(ghostSession.expectedNumber, 2);
+        expect(ghostSession.foundCount, 1);
+
+        // Tapping an empty cell or an already-found tile stays ignored.
+        expect(ghostSession.tapCell(null), TapResult.ignored);
+        expect(ghostSession.tapCell(sequence[0]), TapResult.ignored);
+        expect(ghostSession.isLocked, isFalse);
+        expect(ghostSession.shouldHideUnfoundNumbers, isTrue);
+
+        // Tapping a wrong active tile locks for 1s and reveals numbers for 0.5s.
+        expect(ghostSession.tapCell(sequence[3]), TapResult.miss);
+        expect(ghostSession.isLocked, isTrue);
+        expect(ghostSession.isRevealing, isTrue);
+        expect(ghostSession.numbersHidden, isTrue);
+        expect(ghostSession.shouldHideUnfoundNumbers, isFalse);
+
+        // Still revealed at 499ms, hidden again once 500ms elapses while lockout continues.
+        ghostElapsed += const Duration(milliseconds: 499);
+        expect(ghostSession.isLocked, isTrue);
+        expect(ghostSession.isRevealing, isTrue);
+        expect(ghostSession.shouldHideUnfoundNumbers, isFalse);
+
+        ghostElapsed += const Duration(milliseconds: 1);
+        expect(ghostSession.isLocked, isTrue);
+        expect(ghostSession.isRevealing, isFalse);
+        expect(ghostSession.shouldHideUnfoundNumbers, isTrue);
+
+        // Lockout clears once the full 1s elapses.
+        ghostElapsed += const Duration(milliseconds: 500);
+        expect(ghostSession.isLocked, isFalse);
+        expect(ghostSession.shouldHideUnfoundNumbers, isTrue);
+
+        // Complete remaining tiles 2..5.
+        expect(ghostSession.tapCell(sequence[1]), TapResult.hit);
+        expect(ghostSession.tapCell(sequence[2]), TapResult.hit);
+        expect(ghostSession.tapCell(sequence[3]), TapResult.hit);
+
+        ghostElapsed += const Duration(seconds: 2);
+        expect(ghostSession.tapCell(sequence[4]), TapResult.finished);
+        expect(ghostSession.isFinished, isTrue);
+        expect(ghostSession.foundCount, 5);
+        expect(ghostSession.numbersHidden, isFalse);
+        expect(ghostSession.shouldHideUnfoundNumbers, isFalse);
+        expect(
+          ghostSession.result,
+          GameResult(
+            boardSide: 3,
+            mode: GameMode.ghost,
+            elapsed: const Duration(seconds: 4),
+            completedAt: completedAt,
+          ),
+        );
+      });
+    });
   });
 }

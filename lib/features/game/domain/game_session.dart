@@ -14,14 +14,19 @@ typedef ElapsedClock = Duration Function();
 /// [lockoutDuration] while the timer continues running.
 final class GameSession {
   static const Duration defaultLockoutDuration = Duration(seconds: 1);
+  static const Duration defaultGhostRevealDuration = Duration(
+    milliseconds: 500,
+  );
 
   final Board board;
   final Duration lockoutDuration;
+  final Duration ghostRevealDuration;
   final ElapsedClock _elapsedClock;
   final Clock _wallClock;
 
   int _expectedStepIndex = 0;
   Duration? _lockedUntilElapsed;
+  Duration? _revealUntilElapsed;
   Duration? _finishedElapsed;
   GameResult? _result;
 
@@ -30,6 +35,7 @@ final class GameSession {
     ElapsedClock? elapsedClock,
     Clock? wallClock,
     this.lockoutDuration = defaultLockoutDuration,
+    this.ghostRevealDuration = defaultGhostRevealDuration,
   }) : _elapsedClock = elapsedClock ?? _createMonotonicClock(),
        _wallClock = wallClock ?? DateTime.now {
     if (elapsedClock != null) {
@@ -60,10 +66,33 @@ final class GameSession {
   /// Numeric value of the next expected tile, or `null` when finished.
   int? get expectedNumber => expectedTile?.value;
 
-  /// Number of tiles already found in this session (`0 .. board.size`).
-  int get foundCount => isFinished ? board.size : _expectedStepIndex;
+  /// Number of tiles already found in this session (`0 .. board.targetCount`).
+  int get foundCount => isFinished ? board.targetCount : _expectedStepIndex;
 
   bool get isFinished => _finishedElapsed != null;
+
+  /// Whether [GameMode.ghost] has entered its hidden-numbers phase (after
+  /// tapping `1` and before finishing).
+  bool get numbersHidden =>
+      board.mode == GameMode.ghost && _expectedStepIndex > 0 && !isFinished;
+
+  /// Whether unfound numbers should currently be masked on the board.
+  ///
+  /// In [GameMode.ghost], numbers are hidden after tapping `1`, but temporarily
+  /// revealed for [ghostRevealDuration] (0.5 s) upon a wrong tap.
+  bool get shouldHideUnfoundNumbers => numbersHidden && !isRevealing;
+
+  /// Remaining duration of the temporary wrong-tap reveal in [GameMode.ghost],
+  /// or [Duration.zero] when not revealing or finished.
+  Duration get remainingReveal {
+    if (isFinished || _revealUntilElapsed == null) {
+      return Duration.zero;
+    }
+    final remaining = _revealUntilElapsed! - _currentElapsed();
+    return remaining.isNegative ? Duration.zero : remaining;
+  }
+
+  bool get isRevealing => remainingReveal > Duration.zero;
 
   /// Remaining duration of the active wrong-tap lockout, or [Duration.zero]
   /// when the board is unlocked or finished.
@@ -81,6 +110,14 @@ final class GameSession {
 
   GameResult? get result => _result;
 
+  /// Handles tapping any grid cell, safely ignoring empty (`null`) cells.
+  TapResult tapCell(GridTileItem? tile) {
+    if (tile == null) {
+      return TapResult.ignored;
+    }
+    return tapTile(tile);
+  }
+
   /// Handles tapping a specific [tile], validating by its unique [stepIndex]
   /// (and full tile identity) rather than display value alone.
   TapResult tapTile(GridTileItem tile) {
@@ -96,14 +133,19 @@ final class GameSession {
 
     final expected = board.sequence[_expectedStepIndex];
     if (tile != expected) {
-      _lockedUntilElapsed = _currentElapsed() + lockoutDuration;
+      final now = _currentElapsed();
+      _lockedUntilElapsed = now + lockoutDuration;
+      if (numbersHidden) {
+        _revealUntilElapsed = now + ghostRevealDuration;
+      }
       return TapResult.miss;
     }
 
-    if (_expectedStepIndex == board.size - 1) {
+    if (_expectedStepIndex == board.targetCount - 1) {
       final finishedElapsed = _currentElapsed();
       _finishedElapsed = finishedElapsed;
       _lockedUntilElapsed = null;
+      _revealUntilElapsed = null;
       _result = GameResult(
         boardSide: board.side,
         mode: board.mode,

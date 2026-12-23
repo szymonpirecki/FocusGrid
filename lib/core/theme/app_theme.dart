@@ -15,6 +15,7 @@ final class FocusGridPalette extends ThemeExtension<FocusGridPalette> {
 
   final Color card;
   final Color cardFound;
+  final Color cardEmpty;
   final Color border;
   final Color borderFound;
 
@@ -41,6 +42,7 @@ final class FocusGridPalette extends ThemeExtension<FocusGridPalette> {
     required this.headerAccent,
     required this.card,
     required this.cardFound,
+    required this.cardEmpty,
     required this.border,
     required this.borderFound,
     required this.ink,
@@ -65,6 +67,7 @@ final class FocusGridPalette extends ThemeExtension<FocusGridPalette> {
     headerAccent: Color(0xFF0B0B0B),
     card: Color(0xFF1E1E1E),
     cardFound: Color(0xFF161616),
+    cardEmpty: Color(0xFF151515),
     border: Color(0xFF3E3E3E),
     borderFound: Color(0xFF262626),
     ink: Color(0xFFFFFFFF),
@@ -94,6 +97,7 @@ final class FocusGridPalette extends ThemeExtension<FocusGridPalette> {
     Color? headerAccent,
     Color? card,
     Color? cardFound,
+    Color? cardEmpty,
     Color? border,
     Color? borderFound,
     Color? ink,
@@ -117,6 +121,7 @@ final class FocusGridPalette extends ThemeExtension<FocusGridPalette> {
       headerAccent: headerAccent ?? this.headerAccent,
       card: card ?? this.card,
       cardFound: cardFound ?? this.cardFound,
+      cardEmpty: cardEmpty ?? this.cardEmpty,
       border: border ?? this.border,
       borderFound: borderFound ?? this.borderFound,
       ink: ink ?? this.ink,
@@ -145,6 +150,7 @@ final class FocusGridPalette extends ThemeExtension<FocusGridPalette> {
       headerAccent: Color.lerp(headerAccent, other.headerAccent, t)!,
       card: Color.lerp(card, other.card, t)!,
       cardFound: Color.lerp(cardFound, other.cardFound, t)!,
+      cardEmpty: Color.lerp(cardEmpty, other.cardEmpty, t)!,
       border: Color.lerp(border, other.border, t)!,
       borderFound: Color.lerp(borderFound, other.borderFound, t)!,
       ink: Color.lerp(ink, other.ink, t)!,

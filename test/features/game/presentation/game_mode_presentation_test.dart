@@ -7,10 +7,12 @@ void main() {
     test('covers every GameMode with expected accent colors and copy', () {
       final schulte = GameModePresentation.forMode(GameMode.schulte);
       final switchMode = GameModePresentation.forMode(GameMode.switchGrid);
+      final ghost = GameModePresentation.forMode(GameMode.ghost);
 
       expect(GameModePresentation.all.length, GameMode.values.length);
       expect(schulte.accentColor.toARGB32(), 0xFFF5C400);
       expect(switchMode.accentColor.toARGB32(), 0xFF60A3FB);
+      expect(ghost.accentColor.toARGB32(), 0xFFC882F0);
 
       expect(schulte.titleForSide(3), 'Min Up');
       expect(schulte.titleForSide(5), 'Min Up');
@@ -35,6 +37,27 @@ void main() {
       expect(
         switchMode.descriptionForSide(6),
         'Take turns: blue 1\u2060–\u206018↑, white 18\u2060–\u20601↓.',
+      );
+
+      expect(ghost.subtitle, 'Ghost · Working Memory');
+      expect(ghost.accentedTitlePrefix, isNull);
+      expect(ghost.titleForSide(3), 'Memory Up');
+      expect(ghost.titleForSide(5), 'Memory Up');
+      expect(
+        ghost.descriptionForSide(3),
+        'Tap 1\u2060–\u20605 in order. Numbers vanish after 1.',
+      );
+      expect(
+        ghost.descriptionForSide(4),
+        'Tap 1\u2060–\u20607 in order. Numbers vanish after 1.',
+      );
+      expect(
+        ghost.descriptionForSide(5),
+        'Tap 1\u2060–\u20609 in order. Numbers vanish after 1.',
+      );
+      expect(
+        ghost.descriptionForSide(6),
+        'Tap 1\u2060–\u206011 in order. Numbers vanish after 1.',
       );
     });
   });

@@ -64,6 +64,7 @@ class _PlayScreenState extends State<PlayScreen> {
   Timer? _readyBufferTimer;
   Timer? _inputGuardTimer;
   Timer? _lockoutTimer;
+  Timer? _revealTimer;
   Timer? _lockoutHapticTimer;
   bool _canStartFromReady = false;
   bool _inputGuardActive = false;
@@ -86,6 +87,7 @@ class _PlayScreenState extends State<PlayScreen> {
     _readyBufferTimer?.cancel();
     _inputGuardTimer?.cancel();
     _lockoutTimer?.cancel();
+    _revealTimer?.cancel();
     _lockoutHapticTimer?.cancel();
     widget.feedbackController?.onLockoutVibrationStop();
     _keyboardFocusNode.dispose();
@@ -100,6 +102,7 @@ class _PlayScreenState extends State<PlayScreen> {
     _readyBufferTimer?.cancel();
     _inputGuardTimer?.cancel();
     _lockoutTimer?.cancel();
+    _revealTimer?.cancel();
     _lockoutHapticTimer?.cancel();
     widget.feedbackController?.onLockoutVibrationStop();
 
@@ -224,6 +227,7 @@ class _PlayScreenState extends State<PlayScreen> {
         _triggerLockout(session, tile.stepIndex);
       case TapResult.finished:
         _lockoutTimer?.cancel();
+        _revealTimer?.cancel();
         _lockoutHapticTimer?.cancel();
         widget.feedbackController?.onLockoutVibrationStop();
         if (feedback != null) {
@@ -245,6 +249,7 @@ class _PlayScreenState extends State<PlayScreen> {
 
   void _triggerLockout(GameSession session, int stepIndex) {
     _lockoutTimer?.cancel();
+    _revealTimer?.cancel();
     _lockoutHapticTimer?.cancel();
     setState(() {
       _wrongStepIndex = stepIndex;
@@ -266,7 +271,23 @@ class _PlayScreenState extends State<PlayScreen> {
         }
       });
     }
+    if (session.remainingReveal > Duration.zero) {
+      _scheduleRevealClear(session, session.remainingReveal);
+    }
     _scheduleLockoutClear(session, session.remainingLockout);
+  }
+
+  void _scheduleRevealClear(GameSession session, Duration delay) {
+    _revealTimer?.cancel();
+    _revealTimer = Timer(delay, () {
+      if (!mounted || _session != session) return;
+      final remaining = session.remainingReveal;
+      if (remaining > Duration.zero) {
+        _scheduleRevealClear(session, remaining);
+        return;
+      }
+      setState(() {});
+    });
   }
 
   void _scheduleLockoutClear(GameSession session, Duration delay) {
@@ -366,8 +387,11 @@ class _PlayScreenState extends State<PlayScreen> {
     final expectedStepIndex = session?.expectedStepIndex;
     final isLocked = session?.isLocked ?? false;
     final isReady = _isReady;
-    final totalCells = _currentBoardSide * _currentBoardSide;
+    final totalTargets =
+        session?.board.targetCount ??
+        _currentMode.targetCountForSide(_currentBoardSide);
     final foundCount = session?.foundCount ?? 0;
+    final blurOnLockout = _currentMode != GameMode.ghost;
 
     final playArea = LayoutBuilder(
       builder: (context, constraints) {
@@ -380,7 +404,7 @@ class _PlayScreenState extends State<PlayScreen> {
             IgnorePointer(
               ignoring: isReady || isLocked || _inputGuardActive,
               child: ImageFiltered(
-                enabled: isReady || isLocked,
+                enabled: isReady || (isLocked && blurOnLockout),
                 imageFilter: ImageFilter.blur(
                   sigmaX: blurSigma,
                   sigmaY: blurSigma,
@@ -391,6 +415,8 @@ class _PlayScreenState extends State<PlayScreen> {
                   expectedStepIndex: expectedStepIndex,
                   wrongStepIndex: _wrongStepIndex,
                   isLocked: isLocked || _inputGuardActive,
+                  hideUnfoundNumbers:
+                      session?.shouldHideUnfoundNumbers ?? false,
                   showFixationDot: !isReady,
                   onCellTap: _handleCellTap,
                 ),
@@ -472,7 +498,11 @@ class _PlayScreenState extends State<PlayScreen> {
                 child: Semantics(
                   liveRegion: true,
                   label: 'Wrong tile. Board locked for 1 second.',
-                  child: ColoredBox(color: palette.lockoutTint),
+                  child: ColoredBox(
+                    color: blurOnLockout
+                        ? palette.lockoutTint
+                        : Colors.transparent,
+                  ),
                 ),
               ),
           ],
@@ -493,7 +523,7 @@ class _PlayScreenState extends State<PlayScreen> {
               mode: _currentMode,
               expectedTile: isReady ? null : expectedTile,
               foundCount: foundCount,
-              totalCells: totalCells,
+              totalCells: totalTargets,
               bestTime: _bestTime,
               isReady: isReady,
               showReset: !isReady,
@@ -927,7 +957,7 @@ class _GameResultDialog extends StatelessWidget {
     final normalizedResult = normalizeToCentiseconds(result.elapsed);
     final avgPace = formatAveragePace(
       normalizedResult,
-      result.boardSide * result.boardSide,
+      result.mode.targetCountForSide(result.boardSide),
     );
 
     return Dialog(

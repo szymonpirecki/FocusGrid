@@ -76,6 +76,13 @@ final class GameModePresentation {
     return 'Take turns: blue 1\u2060–\u2060$ascMax↑, white $descMax\u2060–\u20601↓.';
   }
 
+  static String _ghostTitle(int _) => 'Memory Up';
+
+  static String _ghostDescription(int boardSide) {
+    final count = GameMode.ghost.targetCountForSide(boardSide);
+    return 'Tap 1\u2060–\u2060$count in order. Numbers vanish after 1.';
+  }
+
   static const GameModePresentation schulte = GameModePresentation(
     mode: GameMode.schulte,
     accentColor: Color(0xFFF5C400),
@@ -95,11 +102,21 @@ final class GameModePresentation {
     descriptionBuilder: _switchDescription,
   );
 
+  static const GameModePresentation ghost = GameModePresentation(
+    mode: GameMode.ghost,
+    accentColor: Color(0xFFC882F0),
+    headerMutedColor: Color(0xFF36144A),
+    subtitle: 'Ghost · Working Memory',
+    titleBuilder: _ghostTitle,
+    descriptionBuilder: _ghostDescription,
+  );
+
   /// Exhaustive mapping from [GameMode] to its presentation config.
   static GameModePresentation forMode(GameMode mode) {
     return switch (mode) {
       GameMode.schulte => schulte,
       GameMode.switchGrid => switchGrid,
+      GameMode.ghost => ghost,
     };
   }
 

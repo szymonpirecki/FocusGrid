@@ -10,7 +10,10 @@ enum GameMode {
     storageId: 'switch_grid',
     bestTimeKeyPrefix: 'switch_grid',
     label: 'Switch',
-  );
+  ),
+
+  /// Working-memory variant: tap 1..K in order; numbers vanish after tapping 1.
+  ghost(storageId: 'ghost', bestTimeKeyPrefix: 'ghost', label: 'Ghost');
 
   final String storageId;
 
@@ -24,6 +27,17 @@ enum GameMode {
     required this.bestTimeKeyPrefix,
     required this.label,
   });
+
+  /// Number of active target tiles in a round on a [side]×[side] board.
+  ///
+  /// For [schulte] and [switchGrid], every cell is active (`side * side`).
+  /// For [ghost], `K = 2 * side - 1` active tiles are placed on the grid.
+  int targetCountForSide(int side) {
+    return switch (this) {
+      GameMode.schulte || GameMode.switchGrid => side * side,
+      GameMode.ghost => 2 * side - 1,
+    };
+  }
 
   /// Resolves a persisted [storageId] back to a [GameMode], safely falling
   /// back to [GameMode.schulte] when unknown or absent.

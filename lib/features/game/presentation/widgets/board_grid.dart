@@ -18,6 +18,7 @@ class BoardGrid extends StatelessWidget {
   final int? expectedStepIndex;
   final int? wrongStepIndex;
   final bool isLocked;
+  final bool hideUnfoundNumbers;
   final bool showFixationDot;
   final ValueChanged<GridTileItem> onCellTap;
 
@@ -29,6 +30,7 @@ class BoardGrid extends StatelessWidget {
     required this.wrongStepIndex,
     required this.isLocked,
     required this.onCellTap,
+    this.hideUnfoundNumbers = false,
     this.showFixationDot = true,
   });
 
@@ -55,10 +57,18 @@ class BoardGrid extends StatelessWidget {
           return _PlaceholderCell(boardSide: effectiveSide);
         }
 
-        final tile = activeBoard.tiles[index];
+        final tile = activeBoard.cells[index];
+        if (tile == null) {
+          return _EmptyCell(
+            key: Key('board_empty_cell_$index'),
+            boardSide: effectiveSide,
+          );
+        }
+
         final isFound =
             expectedStepIndex == null || tile.stepIndex < expectedStepIndex!;
         final isWrong = wrongStepIndex == tile.stepIndex;
+        final isHidden = hideUnfoundNumbers && !isFound;
 
         return _BoardCell(
           key: Key('board_cell_${tile.stepIndex}'),
@@ -67,6 +77,7 @@ class BoardGrid extends StatelessWidget {
           boardSide: effectiveSide,
           isFound: isFound,
           isWrong: isWrong,
+          isHidden: isHidden,
           isLocked: isLocked,
           onTap: () => onCellTap(tile),
         );
@@ -130,12 +141,34 @@ class _PlaceholderCell extends StatelessWidget {
   }
 }
 
+class _EmptyCell extends StatelessWidget {
+  final int boardSide;
+
+  const _EmptyCell({super.key, required this.boardSide});
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = FocusGridPalette.of(context);
+    final radius = _tileBorderRadius(boardSide);
+
+    return ExcludeSemantics(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: palette.cardEmpty,
+          borderRadius: BorderRadius.circular(radius),
+        ),
+      ),
+    );
+  }
+}
+
 class _BoardCell extends StatelessWidget {
   final GridTileItem tile;
   final GameMode mode;
   final int boardSide;
   final bool isFound;
   final bool isWrong;
+  final bool isHidden;
   final bool isLocked;
   final VoidCallback onTap;
 
@@ -146,6 +179,7 @@ class _BoardCell extends StatelessWidget {
     required this.boardSide,
     required this.isFound,
     required this.isWrong,
+    required this.isHidden,
     required this.isLocked,
     required this.onTap,
   });
@@ -185,13 +219,14 @@ class _BoardCell extends StatelessWidget {
       (false, false) => isPrimarySwitchTile ? modeAccent : palette.ink,
     };
 
-    final borderColor = switch ((isWrong, isFound)) {
-      (true, _) => palette.error,
-      (false, true) =>
+    final borderColor = switch ((isWrong, isFound, isHidden)) {
+      (true, _, _) => palette.error,
+      (false, true, _) =>
         isPrimarySwitchTile
             ? modeAccent.withValues(alpha: 0.26)
             : palette.borderFound,
-      (false, false) =>
+      (false, false, true) => modeAccent.withValues(alpha: 0.40),
+      (false, false, false) =>
         isPrimarySwitchTile
             ? modeAccent.withValues(alpha: 0.42)
             : palette.border,
@@ -205,12 +240,17 @@ class _BoardCell extends StatelessWidget {
     final baseLabel = isSwitchMode
         ? '${tile.series == TileSeries.primary ? 'Blue' : 'White'} number ${tile.value}'
         : 'Number ${tile.value}';
+    final semanticLabel = isHidden
+        ? 'Hidden tile'
+        : isFound
+        ? '$baseLabel, found'
+        : baseLabel;
 
     return Semantics(
       button: true,
       enabled: isInteractive,
       onTap: isInteractive ? onTap : null,
-      label: isFound ? '$baseLabel, found' : baseLabel,
+      label: semanticLabel,
       child: MouseRegion(
         cursor: isInteractive
             ? SystemMouseCursors.click
@@ -237,24 +277,26 @@ class _BoardCell extends StatelessWidget {
                     ]
                   : null,
             ),
-            child: Center(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Padding(
-                  padding: const EdgeInsets.all(4),
-                  child: Text(
-                    '${tile.value}',
-                    style: TextStyle(
-                      fontSize: _fontSizeForSide(boardSide),
-                      height: 1.05,
-                      fontWeight: FontWeight.w700,
-                      color: textColor,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+            child: isHidden
+                ? null
+                : Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: Text(
+                          '${tile.value}',
+                          style: TextStyle(
+                            fontSize: _fontSizeForSide(boardSide),
+                            height: 1.05,
+                            fontWeight: FontWeight.w700,
+                            color: textColor,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
-            ),
           ),
         ),
       ),

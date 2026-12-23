@@ -147,46 +147,58 @@ void main() {
       expect(await repo.getBestTime(4), const Duration(milliseconds: 9500));
     });
 
-    test(
-      'keeps Schulte legacy keys intact and stores Switch records separately',
-      () async {
-        SharedPreferences.setMockInitialValues({'best_time_ms_5': 14200});
-        final repo = SharedPrefsBestTimesRepository();
-        final now = DateTime.utc(2026, 12, 23, 1, 0);
+    test('keeps Schulte legacy keys intact and stores Switch and Ghost records separately', () async {
+      SharedPreferences.setMockInitialValues({'best_time_ms_5': 14200});
+      final repo = SharedPrefsBestTimesRepository();
+      final now = DateTime.utc(2026, 12, 23, 1, 0);
 
-        // Existing Schulte record is readable under legacy key.
-        expect(
-          await repo.getBestTime(5, mode: GameMode.schulte),
-          const Duration(milliseconds: 14200),
-        );
-        // Switch record for the same board size starts empty.
-        expect(await repo.getBestTime(5, mode: GameMode.switchGrid), isNull);
+      // Existing Schulte record is readable under legacy key.
+      expect(
+        await repo.getBestTime(5, mode: GameMode.schulte),
+        const Duration(milliseconds: 14200),
+      );
+      // Switch and Ghost records for the same board size start empty.
+      expect(await repo.getBestTime(5, mode: GameMode.switchGrid), isNull);
+      expect(await repo.getBestTime(5, mode: GameMode.ghost), isNull);
 
-        // Recording a Switch result does not overwrite the Schulte record.
-        final switchOutcome = await repo.recordResult(
-          GameResult(
-            boardSide: 5,
-            mode: GameMode.switchGrid,
-            elapsed: const Duration(seconds: 19, milliseconds: 500),
-            completedAt: now,
-          ),
-        );
-        expect(switchOutcome.isFirstRecord, isTrue);
-        expect(
-          await repo.getBestTime(5, mode: GameMode.switchGrid),
-          const Duration(seconds: 19, milliseconds: 500),
-        );
-        expect(
-          await repo.getBestTime(5, mode: GameMode.schulte),
-          const Duration(milliseconds: 14200),
-        );
+      // Recording Switch and Ghost results does not overwrite Schulte or each other.
+      final switchOutcome = await repo.recordResult(
+        GameResult(
+          boardSide: 5,
+          mode: GameMode.switchGrid,
+          elapsed: const Duration(seconds: 19, milliseconds: 500),
+          completedAt: now,
+        ),
+      );
+      final ghostOutcome = await repo.recordResult(
+        GameResult(
+          boardSide: 5,
+          mode: GameMode.ghost,
+          elapsed: const Duration(seconds: 8, milliseconds: 750),
+          completedAt: now,
+        ),
+      );
+      expect(switchOutcome.isFirstRecord, isTrue);
+      expect(ghostOutcome.isFirstRecord, isTrue);
+      expect(
+        await repo.getBestTime(5, mode: GameMode.switchGrid),
+        const Duration(seconds: 19, milliseconds: 500),
+      );
+      expect(
+        await repo.getBestTime(5, mode: GameMode.ghost),
+        const Duration(seconds: 8, milliseconds: 750),
+      );
+      expect(
+        await repo.getBestTime(5, mode: GameMode.schulte),
+        const Duration(milliseconds: 14200),
+      );
 
-        // Verify exact underlying SharedPreferences keys.
-        final prefs = await SharedPreferences.getInstance();
-        expect(prefs.getInt('best_time_ms_5'), 14200);
-        expect(prefs.getInt('best_time_ms_switch_grid_5'), 19500);
-      },
-    );
+      // Verify exact underlying SharedPreferences keys.
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getInt('best_time_ms_5'), 14200);
+      expect(prefs.getInt('best_time_ms_switch_grid_5'), 19500);
+      expect(prefs.getInt('best_time_ms_ghost_5'), 8750);
+    });
   });
 
   group('SharedPrefsGameModeRepository', () {
@@ -208,6 +220,9 @@ void main() {
       final repo = SharedPrefsGameModeRepository();
       await repo.saveSelectedMode(GameMode.switchGrid);
       expect(await repo.loadSelectedMode(), GameMode.switchGrid);
+
+      await repo.saveSelectedMode(GameMode.ghost);
+      expect(await repo.loadSelectedMode(), GameMode.ghost);
 
       await repo.saveSelectedMode(GameMode.schulte);
       expect(await repo.loadSelectedMode(), GameMode.schulte);

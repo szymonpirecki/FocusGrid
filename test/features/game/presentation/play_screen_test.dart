@@ -979,4 +979,161 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'completes full 3x3 Ghost round: vanishes 2–5 after tapping 1, ignores empty cells, reveals without blur on miss, and computes speed by K',
+    (tester) async {
+      var elapsed = Duration.zero;
+      final repo = InMemoryBestTimesRepository({3: const Duration(seconds: 3)});
+      final sequence = Board.generateSequence(side: 3, mode: GameMode.ghost);
+      final board = Board.fromCells(
+        side: 3,
+        mode: GameMode.ghost,
+        cells: [
+          sequence[0],
+          null,
+          sequence[1],
+          null,
+          sequence[2],
+          null,
+          sequence[3],
+          null,
+          sequence[4],
+        ],
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.dark(),
+          home: PlayScreen(
+            boardSide: 3,
+            mode: GameMode.ghost,
+            initialBoard: board,
+            elapsedClock: () => elapsed,
+            bestTimesRepository: repo,
+          ),
+        ),
+      );
+      await tester.pump();
+
+      // Ghost has no record yet even though Schulte 3x3 has a 3s record.
+      expect(find.text('BEST'), findsNothing);
+      expect(find.text('NEXT'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('target_number_value'))).data,
+        '1',
+      );
+
+      final ghostAccent = GameModePresentation.ghost.accentColor;
+      final badgeBox = tester.widget<DecoratedBox>(
+        find.byKey(const Key('target_number_badge')),
+      );
+      expect((badgeBox.decoration as BoxDecoration).color, ghostAccent);
+
+      await _startFromReady(tester);
+
+      // Before tapping 1: all 5 numbers are visible and 4 empty cells exist.
+      for (var n = 1; n <= 5; n++) {
+        expect(_cellText('$n'), findsOneWidget);
+      }
+      expect(find.byKey(const Key('board_empty_cell_1')), findsOneWidget);
+      expect(find.byKey(const Key('board_empty_cell_3')), findsOneWidget);
+      expect(find.byKey(const Key('board_empty_cell_5')), findsOneWidget);
+      expect(find.byKey(const Key('board_empty_cell_7')), findsOneWidget);
+
+      double progressFill() {
+        final bar = tester.widget<AnimatedFractionallySizedBox>(
+          find.descendant(
+            of: find.byKey(const Key('hud_progress_bar')),
+            matching: find.byType(AnimatedFractionallySizedBox),
+          ),
+        );
+        return bar.widthFactor!;
+      }
+
+      // Tap 1 -> numbers 2..5 vanish immediately, progress becomes 1/5 = 0.2.
+      await tester.tap(find.byKey(const Key('board_cell_0')));
+      await tester.pump();
+
+      expect(progressFill(), closeTo(0.2, 0.001));
+      expect(
+        tester.widget<Text>(find.byKey(const Key('target_number_value'))).data,
+        '2',
+      );
+      expect(_cellText('1'), findsOneWidget);
+      for (var n = 2; n <= 5; n++) {
+        expect(_cellText('$n'), findsNothing);
+      }
+
+      // Tapping an empty cell is ignored and does not trigger lockout or reveal.
+      await tester.tap(find.byKey(const Key('board_empty_cell_1')));
+      await tester.pump();
+      for (var n = 2; n <= 5; n++) {
+        expect(_cellText('$n'), findsNothing);
+      }
+
+      // Wrong tap on hidden tile 4 -> 1s lockout WITHOUT blur, reveals 2..5 for 0.5s.
+      await tester.tap(find.byKey(const Key('board_cell_3')));
+      await tester.pump();
+
+      final blurDuringLockout = tester.widget<ImageFiltered>(
+        find.byType(ImageFiltered),
+      );
+      expect(blurDuringLockout.enabled, isFalse);
+      for (var n = 2; n <= 5; n++) {
+        expect(_cellText('$n'), findsOneWidget);
+      }
+
+      // After 0.5s reveal expires, unfound numbers 2..5 hide again while lockout continues.
+      elapsed += const Duration(milliseconds: 500);
+      await tester.pump(const Duration(milliseconds: 500));
+      for (var n = 2; n <= 5; n++) {
+        expect(_cellText('$n'), findsNothing);
+      }
+
+      // Tapping tile 2 during remaining 0.5s of lockout is ignored.
+      await tester.tap(
+        find.byKey(const Key('board_cell_1')),
+        warnIfMissed: false,
+      );
+      await tester.pump();
+      expect(
+        tester.widget<Text>(find.byKey(const Key('target_number_value'))).data,
+        '2',
+      );
+
+      // After the remaining 0.5s (1s total), lockout clears and taps register again.
+      elapsed += const Duration(milliseconds: 500);
+      await tester.pump(const Duration(milliseconds: 500));
+
+      // Complete 2, 3, 4, 5 at total elapsed = 5.00s -> speed = 1.00 s/click (5s / 5).
+      await tester.tap(find.byKey(const Key('board_cell_1')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('board_cell_2')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('board_cell_3')));
+      await tester.pump();
+      elapsed += const Duration(seconds: 4);
+      await tester.tap(find.byKey(const Key('board_cell_4')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byType(Dialog),
+          matching: find.text('00:05:00'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('NEW BEST!'), findsOneWidget);
+      expect(find.text('1.00 s/click'), findsOneWidget);
+      expect(
+        await repo.getBestTime(3, mode: GameMode.ghost),
+        const Duration(seconds: 5),
+      );
+      expect(
+        await repo.getBestTime(3, mode: GameMode.schulte),
+        const Duration(seconds: 3),
+      );
+    },
+  );
 }

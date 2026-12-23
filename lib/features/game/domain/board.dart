@@ -3,7 +3,11 @@ import 'dart:math';
 import 'game_mode.dart';
 import 'grid_tile_item.dart';
 
-/// Immutable FocusGrid board containing [size] tiles arranged for a [GameMode].
+/// Immutable FocusGrid board containing [size] grid cells arranged for a [GameMode].
+///
+/// For modes with sparse boards (such as [GameMode.ghost]), inactive cells are
+/// represented as `null` in [cells], while [tiles] and [sequence] contain only
+/// the [targetCount] active tiles.
 final class Board {
   static const int defaultSide = 5;
   static const int minSide = 2;
@@ -12,6 +16,7 @@ final class Board {
 
   final int side;
   final GameMode mode;
+  final List<GridTileItem?> _cells;
   final List<GridTileItem> _tiles;
   final List<GridTileItem> _sequence;
   final List<int> _values;
@@ -23,19 +28,24 @@ final class Board {
   }) {
     _validateSide(side);
     final sequence = generateSequence(side: side, mode: mode);
-    final tiles = _shuffleTiles(sequence, random ?? Random());
-    return Board._(side, mode, tiles, sequence);
+    final cells = _shuffleCells(side * side, sequence, random ?? Random());
+    return Board._(side, mode, cells, sequence);
   }
 
-  Board._(this.side, this.mode, this._tiles, this._sequence)
-    : _values = List.unmodifiable(_tiles.map((tile) => tile.value));
+  Board._(this.side, this.mode, this._cells, this._sequence)
+    : _tiles = List<GridTileItem>.unmodifiable(
+        _cells.whereType<GridTileItem>(),
+      ),
+      _values = List<int>.unmodifiable(
+        _cells.whereType<GridTileItem>().map((tile) => tile.value),
+      );
 
   /// Creates a classic [GameMode.schulte] board from an explicit list of values.
   factory Board.fromValues({required int side, required List<int> values}) {
     _validateSide(side);
     final validatedValues = _validateSchulteValues(side, values);
     final sequence = generateSequence(side: side, mode: GameMode.schulte);
-    final tiles = List<GridTileItem>.unmodifiable(
+    final cells = List<GridTileItem?>.unmodifiable(
       validatedValues.map(
         (value) => GridTileItem(
           stepIndex: value - 1,
@@ -44,22 +54,33 @@ final class Board {
         ),
       ),
     );
-    return Board._(side, GameMode.schulte, tiles, sequence);
+    return Board._(side, GameMode.schulte, cells, sequence);
   }
 
-  /// Creates a board for any [GameMode] from an explicit list of [tiles].
+  /// Creates a full board for any dense [GameMode] from an explicit list of [tiles].
   factory Board.fromTiles({
     required int side,
     required GameMode mode,
     required List<GridTileItem> tiles,
   }) {
-    _validateSide(side);
-    final sequence = generateSequence(side: side, mode: mode);
-    final validatedTiles = _validateTiles(side, mode, tiles, sequence);
-    return Board._(side, mode, validatedTiles, sequence);
+    return Board.fromCells(side: side, mode: mode, cells: tiles);
   }
 
-  /// Generates the ordered target sequence (`stepIndex = 0 .. N² - 1`) for a
+  /// Creates a board for any [GameMode] (including sparse modes like
+  /// [GameMode.ghost]) from an explicit row-major list of [cells] where `null`
+  /// represents an empty, non-interactive cell.
+  factory Board.fromCells({
+    required int side,
+    required GameMode mode,
+    required List<GridTileItem?> cells,
+  }) {
+    _validateSide(side);
+    final sequence = generateSequence(side: side, mode: mode);
+    final validatedCells = _validateCells(side, mode, cells, sequence);
+    return Board._(side, mode, validatedCells, sequence);
+  }
+
+  /// Generates the ordered target sequence (`stepIndex = 0 .. K - 1`) for a
   /// given [side] and [mode].
   static List<GridTileItem> generateSequence({
     required int side,
@@ -79,6 +100,16 @@ final class Board {
         ),
       ),
       GameMode.switchGrid => _generateSwitchSequence(total),
+      GameMode.ghost => List<GridTileItem>.unmodifiable(
+        List<GridTileItem>.generate(
+          mode.targetCountForSide(side),
+          (index) => GridTileItem(
+            stepIndex: index,
+            value: index + 1,
+            series: TileSeries.primary,
+          ),
+        ),
+      ),
     };
   }
 
@@ -102,21 +133,38 @@ final class Board {
     );
   }
 
+  /// Total number of grid cells (`side * side`).
   int get size => side * side;
 
-  /// Unmodifiable list of board tiles in row-major order.
+  /// Number of active target tiles in this round (`K`).
+  int get targetCount => _sequence.length;
+
+  /// Unmodifiable list of all [size] grid cells in row-major order (`null` for
+  /// empty cells in sparse modes such as [GameMode.ghost]).
+  List<GridTileItem?> get cells => _cells;
+
+  /// Unmodifiable list of active board tiles in row-major order.
   List<GridTileItem> get tiles => _tiles;
 
   /// Unmodifiable ordered target sequence for this board's [mode] and [side].
   List<GridTileItem> get sequence => _sequence;
 
-  /// Unmodifiable list of displayed tile values in row-major order.
+  /// Unmodifiable list of displayed active tile values in row-major order.
   List<int> get values => _values;
 
-  GridTileItem tileAt(int row, int col) {
+  /// Returns the cell at ([row], [col]), or `null` if that cell is empty.
+  GridTileItem? cellAt(int row, int col) {
     RangeError.checkValueInInterval(row, 0, side - 1, 'row');
     RangeError.checkValueInInterval(col, 0, side - 1, 'col');
-    return _tiles[row * side + col];
+    return _cells[row * side + col];
+  }
+
+  GridTileItem tileAt(int row, int col) {
+    final cell = cellAt(row, col);
+    if (cell == null) {
+      throw StateError('Cell ($row, $col) is empty on a $mode board.');
+    }
+    return cell;
   }
 
   int valueAt(int row, int col) => tileAt(row, col).value;
@@ -126,13 +174,17 @@ final class Board {
     return side;
   }
 
-  static List<GridTileItem> _shuffleTiles(
+  static List<GridTileItem?> _shuffleCells(
+    int totalCells,
     List<GridTileItem> sequence,
     Random random,
   ) {
-    final shuffled = List<GridTileItem>.of(sequence);
+    final shuffled = List<GridTileItem?>.filled(totalCells, null);
+    for (var i = 0; i < sequence.length; i++) {
+      shuffled[i] = sequence[i];
+    }
     shuffled.shuffle(random);
-    return List<GridTileItem>.unmodifiable(shuffled);
+    return List<GridTileItem?>.unmodifiable(shuffled);
   }
 
   static List<int> _validateSchulteValues(int side, List<int> values) {
@@ -159,33 +211,43 @@ final class Board {
     return List<int>.unmodifiable(values);
   }
 
-  static List<GridTileItem> _validateTiles(
+  static List<GridTileItem?> _validateCells(
     int side,
     GameMode mode,
-    List<GridTileItem> tiles,
+    List<GridTileItem?> cells,
     List<GridTileItem> expectedSequence,
   ) {
     final expectedSize = side * side;
-    if (tiles.length != expectedSize) {
+    if (cells.length != expectedSize) {
       throw ArgumentError.value(
-        tiles.length,
-        'tiles',
-        'Expected exactly $expectedSize tiles for a ${side}x$side $mode board.',
+        cells.length,
+        'cells',
+        'Expected exactly $expectedSize cells for a ${side}x$side $mode board.',
       );
     }
 
     final expectedSet = expectedSequence.toSet();
     final seen = <GridTileItem>{};
-    for (final tile in tiles) {
-      if (!expectedSet.contains(tile) || !seen.add(tile)) {
+    for (final cell in cells) {
+      if (cell == null) continue;
+      if (!expectedSet.contains(cell) || !seen.add(cell)) {
         throw ArgumentError.value(
-          tiles,
-          'tiles',
-          'Tiles must be a permutation of the ${side}x$side $mode sequence.',
+          cells,
+          'cells',
+          'Active cells must be a permutation of the ${side}x$side $mode sequence.',
         );
       }
     }
 
-    return List<GridTileItem>.unmodifiable(tiles);
+    if (seen.length != expectedSequence.length) {
+      throw ArgumentError.value(
+        cells,
+        'cells',
+        'Expected exactly ${expectedSequence.length} active tiles for a '
+            '${side}x$side $mode board, got ${seen.length}.',
+      );
+    }
+
+    return List<GridTileItem?>.unmodifiable(cells);
   }
 }

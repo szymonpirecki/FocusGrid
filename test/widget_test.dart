@@ -148,11 +148,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    for (final tileKey in [
-      const Key('game_mode_tile_schulte'),
-      const Key('game_mode_tile_switch_grid'),
-    ]) {
-      await tester.tap(find.byKey(tileKey));
+    for (final mode in GameMode.values) {
+      await tester.tap(find.byKey(Key('game_mode_tile_${mode.storageId}')));
       await tester.pumpAndSettle();
       for (final label in ['3×3', '4×4', '5×5', '6×6']) {
         await tester.tap(find.text(label));
@@ -570,8 +567,11 @@ void main() {
       final switchCenter = tester.getCenter(
         find.byKey(const Key('game_mode_tile_switch_grid')),
       );
+      final ghostCenter = tester.getCenter(
+        find.byKey(const Key('game_mode_tile_ghost')),
+      );
 
-      // Pick a grid corner that is well beyond 24dp from both game tiles.
+      // Pick a grid corner that is well beyond 24dp from all game tiles.
       final corners = [
         gridRect.topLeft + const Offset(4, 4),
         gridRect.topRight + const Offset(-4, 4),
@@ -581,7 +581,8 @@ void main() {
       final distantCorner = corners.firstWhere(
         (point) =>
             (point - schulteCenter).distance > 30 &&
-            (point - switchCenter).distance > 30,
+            (point - switchCenter).distance > 30 &&
+            (point - ghostCenter).distance > 30,
       );
 
       await tester.tapAt(distantCorner);
@@ -594,6 +595,63 @@ void main() {
       await tester.tapAt(switchCenter + Offset(dx, 0));
       await tester.pumpAndSettle();
       expect(await modeRepo.loadSelectedMode(), GameMode.switchGrid);
+    },
+  );
+
+  testWidgets(
+    'HomeScreen switches to Ghost mode via mini-grid tile with plum theme, Memory Up copy, and separate record',
+    (tester) async {
+      final repo = InMemoryBestTimesRepository(
+        {3: const Duration(seconds: 7, milliseconds: 500)},
+        {(GameMode.ghost, 3): const Duration(seconds: 4, milliseconds: 200)},
+      );
+      final modeRepo = _InMemoryGameModeRepository();
+      final feedback = GameFeedbackController();
+      addTearDown(feedback.dispose);
+
+      await tester.pumpWidget(
+        FocusGridApp(
+          bestTimesRepository: repo,
+          gameModeRepository: modeRepo,
+          feedbackController: feedback,
+          modeSlotRandom: Random(42),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('3×3'));
+      await tester.pumpAndSettle();
+
+      final ghostTileFinder = find.byKey(const Key('game_mode_tile_ghost'));
+      expect(ghostTileFinder, findsOneWidget);
+
+      await tester.tap(ghostTileFinder);
+      await tester.pumpAndSettle();
+
+      final bannerBox = tester.widget<AnimatedContainer>(
+        find.byKey(const Key('home_header_banner')),
+      );
+      expect(
+        (bannerBox.decoration! as BoxDecoration).color,
+        GameModePresentation.ghost.accentColor,
+      );
+      expect(find.text('Ghost · Working Memory'), findsOneWidget);
+      expect(find.text('Memory Up', findRichText: true), findsOneWidget);
+      expect(
+        find.text('Tap 1\u2060–\u20605 in order. Numbers vanish after 1.'),
+        findsOneWidget,
+      );
+      expect(find.text('Best time: 00:04:20'), findsOneWidget);
+      expect(await modeRepo.loadSelectedMode(), GameMode.ghost);
+
+      // Switching board size to 5x5 updates description to 1–9.
+      await tester.tap(find.text('5×5'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Tap 1\u2060–\u20609 in order. Numbers vanish after 1.'),
+        findsOneWidget,
+      );
+      expect(find.text('No record yet'), findsOneWidget);
     },
   );
 }
