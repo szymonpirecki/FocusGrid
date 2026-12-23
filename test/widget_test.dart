@@ -434,7 +434,9 @@ void main() {
       expect(children[1].text, ' · Max Down');
       expect(titleWidget.style?.color, FocusGridPalette.dark.ink);
       expect(
-        find.text('Take turns: blue 1\u2060–\u20605↑, white 4\u2060–\u20601↓.'),
+        find.text(
+          'Take turns: blue 1\u2060–\u20605, white\u00A04\u2060–\u20601.',
+        ),
         findsOneWidget,
       );
       expect(find.text('Best time: 00:11:20'), findsOneWidget);
@@ -449,7 +451,7 @@ void main() {
       );
       expect(
         find.text(
-          'Take turns: blue 1\u2060–\u206013↑, white 12\u2060–\u20601↓.',
+          'Take turns: blue 1\u2060–\u206013, white\u00A012\u2060–\u20601.',
         ),
         findsOneWidget,
       );
@@ -510,7 +512,7 @@ void main() {
       expect(titleWidget.style?.color, FocusGridPalette.dark.ink);
       expect(
         find.text(
-          'Take turns: blue 1\u2060–\u206013↑, white 12\u2060–\u20601↓.',
+          'Take turns: blue 1\u2060–\u206013, white\u00A012\u2060–\u20601.',
         ),
         findsOneWidget,
       );

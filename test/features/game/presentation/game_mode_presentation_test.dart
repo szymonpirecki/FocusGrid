@@ -24,19 +24,19 @@ void main() {
       expect(switchMode.titleForSide(6), 'Min Up · Max Down');
       expect(
         switchMode.descriptionForSide(3),
-        'Take turns: blue 1\u2060–\u20605↑, white 4\u2060–\u20601↓.',
+        'Take turns: blue 1\u2060–\u20605, white\u00A04\u2060–\u20601.',
       );
       expect(
         switchMode.descriptionForSide(4),
-        'Take turns: blue 1\u2060–\u20608↑, white 8\u2060–\u20601↓.',
+        'Take turns: blue 1\u2060–\u20608, white\u00A08\u2060–\u20601.',
       );
       expect(
         switchMode.descriptionForSide(5),
-        'Take turns: blue 1\u2060–\u206013↑, white 12\u2060–\u20601↓.',
+        'Take turns: blue 1\u2060–\u206013, white\u00A012\u2060–\u20601.',
       );
       expect(
         switchMode.descriptionForSide(6),
-        'Take turns: blue 1\u2060–\u206018↑, white 18\u2060–\u20601↓.',
+        'Take turns: blue 1\u2060–\u206018, white\u00A018\u2060–\u20601.',
       );
 
       expect(ghost.subtitle, 'Ghost · Working Memory');

@@ -73,7 +73,7 @@ final class GameModePresentation {
     final total = boardSide * boardSide;
     final ascMax = (total + 1) ~/ 2;
     final descMax = total ~/ 2;
-    return 'Take turns: blue 1\u2060–\u2060$ascMax↑, white $descMax\u2060–\u20601↓.';
+    return 'Take turns: blue 1\u2060–\u2060$ascMax, white\u00A0$descMax\u2060–\u20601.';
   }
 
   static String _ghostTitle(int _) => 'Memory Up';
