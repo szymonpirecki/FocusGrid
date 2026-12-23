@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
@@ -129,7 +130,7 @@ class _PlaceholderCell extends StatelessWidget {
   }
 }
 
-class _BoardCell extends StatefulWidget {
+class _BoardCell extends StatelessWidget {
   final GridTileItem tile;
   final GameMode mode;
   final int boardSide;
@@ -149,37 +150,31 @@ class _BoardCell extends StatefulWidget {
     required this.onTap,
   });
 
-  @override
-  State<_BoardCell> createState() => _BoardCellState();
-}
-
-class _BoardCellState extends State<_BoardCell> {
-  bool _pressed = false;
-
-  @override
-  void didUpdateWidget(covariant _BoardCell oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if ((widget.isLocked || widget.isFound) && _pressed) {
-      _pressed = false;
+  void _handlePointerDown(PointerDownEvent event) {
+    if (isLocked || isFound) return;
+    if (event.kind == PointerDeviceKind.mouse &&
+        event.buttons != kPrimaryButton) {
+      return;
     }
+    onTap();
   }
 
   @override
   Widget build(BuildContext context) {
     final palette = FocusGridPalette.of(context);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final modeAccent = GameModePresentation.forMode(widget.mode).accentColor;
-    final isSwitchMode = widget.mode == GameMode.switchGrid;
+    final modeAccent = GameModePresentation.forMode(mode).accentColor;
+    final isSwitchMode = mode == GameMode.switchGrid;
     final isPrimarySwitchTile =
-        isSwitchMode && widget.tile.series == TileSeries.primary;
+        isSwitchMode && tile.series == TileSeries.primary;
 
-    final backgroundColor = switch ((widget.isWrong, widget.isFound)) {
+    final backgroundColor = switch ((isWrong, isFound)) {
       (true, _) => palette.error,
       (false, true) => palette.cardFound,
       (false, false) => palette.card,
     };
 
-    final textColor = switch ((widget.isWrong, widget.isFound)) {
+    final textColor = switch ((isWrong, isFound)) {
       (true, _) => palette.ink,
       (false, true) =>
         isPrimarySwitchTile
@@ -190,7 +185,7 @@ class _BoardCellState extends State<_BoardCell> {
       (false, false) => isPrimarySwitchTile ? modeAccent : palette.ink,
     };
 
-    final borderColor = switch ((widget.isWrong, widget.isFound)) {
+    final borderColor = switch ((isWrong, isFound)) {
       (true, _) => palette.error,
       (false, true) =>
         isPrimarySwitchTile
@@ -202,77 +197,59 @@ class _BoardCellState extends State<_BoardCell> {
             : palette.border,
     };
 
-    final radius = _tileBorderRadius(widget.boardSide);
+    final radius = _tileBorderRadius(boardSide);
     final borderRadius = BorderRadius.circular(radius);
 
-    final isInteractive = !widget.isLocked && !widget.isFound;
+    final isInteractive = !isLocked && !isFound;
 
-    final baseLabel = widget.mode == GameMode.switchGrid
-        ? '${widget.tile.series == TileSeries.primary ? 'Blue' : 'White'} number ${widget.tile.value}'
-        : 'Number ${widget.tile.value}';
+    final baseLabel = isSwitchMode
+        ? '${tile.series == TileSeries.primary ? 'Blue' : 'White'} number ${tile.value}'
+        : 'Number ${tile.value}';
 
     return Semantics(
       button: true,
       enabled: isInteractive,
-      label: widget.isFound ? '$baseLabel, found' : baseLabel,
-      child: AnimatedScale(
-        scale: _pressed && isInteractive && !reduceMotion ? 0.94 : 1.0,
-        duration: reduceMotion
-            ? Duration.zero
-            : const Duration(milliseconds: 80),
-        curve: Curves.easeOut,
-        child: AnimatedContainer(
-          duration: reduceMotion
-              ? Duration.zero
-              : const Duration(milliseconds: 140),
-          curve: Curves.easeOut,
-          decoration: BoxDecoration(
-            color: backgroundColor,
-            borderRadius: borderRadius,
-            border: Border.all(
-              color: borderColor,
-              width: widget.isFound ? 1.5 : 2,
-            ),
-            boxShadow: widget.isWrong
-                ? [
-                    BoxShadow(
-                      color: palette.errorGlow,
-                      blurRadius: 16,
-                      spreadRadius: 2,
-                    ),
-                  ]
-                : null,
-          ),
-          child: Material(
-            color: Colors.transparent,
-            borderRadius: borderRadius,
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTapDown: isInteractive
-                  ? (_) => setState(() => _pressed = true)
-                  : null,
-              onTapUp: isInteractive
-                  ? (_) => setState(() => _pressed = false)
-                  : null,
-              onTapCancel: isInteractive
-                  ? () => setState(() => _pressed = false)
-                  : null,
-              onTap: isInteractive ? widget.onTap : null,
+      onTap: isInteractive ? onTap : null,
+      label: isFound ? '$baseLabel, found' : baseLabel,
+      child: MouseRegion(
+        cursor: isInteractive
+            ? SystemMouseCursors.click
+            : SystemMouseCursors.basic,
+        child: Listener(
+          behavior: HitTestBehavior.opaque,
+          onPointerDown: isInteractive ? _handlePointerDown : null,
+          child: AnimatedContainer(
+            duration: reduceMotion
+                ? Duration.zero
+                : const Duration(milliseconds: 140),
+            curve: Curves.easeOut,
+            decoration: BoxDecoration(
+              color: backgroundColor,
               borderRadius: borderRadius,
-              child: Center(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Padding(
-                    padding: const EdgeInsets.all(4),
-                    child: Text(
-                      '${widget.tile.value}',
-                      style: TextStyle(
-                        fontSize: _fontSizeForSide(widget.boardSide),
-                        height: 1.05,
-                        fontWeight: FontWeight.w700,
-                        color: textColor,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+              border: Border.all(color: borderColor, width: isFound ? 1.5 : 2),
+              boxShadow: isWrong
+                  ? [
+                      BoxShadow(
+                        color: palette.errorGlow,
+                        blurRadius: 16,
+                        spreadRadius: 2,
                       ),
+                    ]
+                  : null,
+            ),
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: Text(
+                    '${tile.value}',
+                    style: TextStyle(
+                      fontSize: _fontSizeForSide(boardSide),
+                      height: 1.05,
+                      fontWeight: FontWeight.w700,
+                      color: textColor,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ),

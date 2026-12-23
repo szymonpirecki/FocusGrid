@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:focus_grid/core/feedback/game_feedback_controller.dart';
@@ -902,6 +903,79 @@ void main() {
       expect(
         tester.widget<Text>(find.byKey(const Key('hud_record_text'))).data,
         '00:42:30',
+      );
+    },
+  );
+
+  testWidgets(
+    'registers tile hit immediately on pointer down even when finger slides off before lifting, and ignores non-primary mouse buttons',
+    (tester) async {
+      const elapsed = Duration.zero;
+      final board = Board.fromValues(side: 2, values: [1, 2, 3, 4]);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PlayScreen(
+            boardSide: 2,
+            initialBoard: board,
+            elapsedClock: () => elapsed,
+          ),
+        ),
+      );
+
+      await _startFromReady(tester);
+
+      // Touch tile 1, slide far outside, and while still holding finger 1,
+      // tap tile 2 with a second finger (multi-touch two-thumb play).
+      final firstFinger = await tester.startGesture(
+        tester.getCenter(_cellText('1')),
+        pointer: 1,
+      );
+      await tester.pump();
+      expect(
+        tester.widget<Text>(find.byKey(const Key('target_number_value'))).data,
+        '2',
+      );
+
+      await firstFinger.moveBy(const Offset(200, 200));
+      final secondFinger = await tester.startGesture(
+        tester.getCenter(_cellText('2')),
+        pointer: 2,
+      );
+      await tester.pump();
+      expect(
+        tester.widget<Text>(find.byKey(const Key('target_number_value'))).data,
+        '3',
+      );
+
+      await firstFinger.up();
+      await secondFinger.up();
+      await tester.pump();
+
+      // Secondary mouse click on tile 3 must be ignored.
+      final rightClick = await tester.startGesture(
+        tester.getCenter(_cellText('3')),
+        kind: PointerDeviceKind.mouse,
+        buttons: kSecondaryMouseButton,
+      );
+      await rightClick.up();
+      await tester.pump();
+      expect(
+        tester.widget<Text>(find.byKey(const Key('target_number_value'))).data,
+        '3',
+      );
+
+      // Primary mouse click on tile 3 registers immediately.
+      final leftClick = await tester.startGesture(
+        tester.getCenter(_cellText('3')),
+        kind: PointerDeviceKind.mouse,
+        buttons: kPrimaryButton,
+      );
+      await leftClick.up();
+      await tester.pump();
+      expect(
+        tester.widget<Text>(find.byKey(const Key('target_number_value'))).data,
+        '4',
       );
     },
   );
