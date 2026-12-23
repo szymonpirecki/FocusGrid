@@ -68,166 +68,178 @@ void main() {
   testWidgets(
     'EchoPlayScreen runs ready -> warmup -> active steps -> result dialog and saves record',
     (tester) async {
-      // N = 2, rounds = 20 -> 22 steps total:
-      // Warmup: [0, 1]
-      // Step 2: 0 == pos[0](0) -> MATCH  (tap -> hit)
-      // Step 3: 1 == pos[1](1) -> MATCH  (no tap -> miss)
-      // Step 4: 2 != pos[2](0) -> NON    (tap -> falseAlarm)
-      // Step 5: 3 != pos[3](1) -> NON    (no tap -> correctRejection)
-      // Step 6: 2 == pos[4](2) -> MATCH  (tap -> hit)
-      // Steps 7..21: non-matches (no tap -> 15 correctRejections)
-      final config = EchoConfig(nLevel: 2);
-      final sequence = EchoSequence(
-        config: config,
-        positions: const [
-          0,
-          1,
-          0,
-          1,
-          2,
-          3,
-          2,
-          4,
-          5,
-          6,
-          7,
-          8,
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          0,
-        ],
-      );
-      final repo = InMemoryEchoStatsRepository();
-      final sound = _RecordingSoundPlayer();
-      final haptics = _RecordingHaptics();
-      final feedback = GameFeedbackController(
-        soundPlayer: sound,
-        hapticPerformer: haptics,
-        initialSettings: const FeedbackSettings(
-          soundEnabled: true,
-          hapticsEnabled: true,
-          soundPack: SoundPack.liquidPlop,
-        ),
-      );
-      addTearDown(feedback.dispose);
-
-      await tester.pumpWidget(
-        wrapScreen(
-          EchoPlayScreen(
-            initialSequence: sequence,
-            echoStatsRepository: repo,
-            feedbackController: feedback,
-            wallClock: () => DateTime.utc(2026, 12, 23),
+      final semantics = tester.ensureSemantics();
+      try {
+        // N = 2, rounds = 20 -> 22 steps total:
+        // Warmup: [0, 1]
+        // Step 2: 0 == pos[0](0) -> MATCH  (tap -> hit)
+        // Step 3: 1 == pos[1](1) -> MATCH  (no tap -> miss)
+        // Step 4: 2 != pos[2](0) -> NON    (tap -> falseAlarm)
+        // Step 5: 3 != pos[3](1) -> NON    (no tap -> correctRejection)
+        // Step 6: 2 == pos[4](2) -> MATCH  (tap -> hit)
+        // Steps 7..21: non-matches (no tap -> 15 correctRejections)
+        final config = EchoConfig(nLevel: 2);
+        final sequence = EchoSequence(
+          config: config,
+          positions: const [
+            0,
+            1,
+            0,
+            1,
+            2,
+            3,
+            2,
+            4,
+            5,
+            6,
+            7,
+            8,
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            0,
+          ],
+        );
+        final repo = InMemoryEchoStatsRepository();
+        final sound = _RecordingSoundPlayer();
+        final haptics = _RecordingHaptics();
+        final feedback = GameFeedbackController(
+          soundPlayer: sound,
+          hapticPerformer: haptics,
+          initialSettings: const FeedbackSettings(
+            soundEnabled: true,
+            hapticsEnabled: true,
+            soundPack: SoundPack.liquidPlop,
           ),
-        ),
-      );
-      await tester.pump();
+        );
+        addTearDown(feedback.dispose);
 
-      // Ready state checks
-      expect(find.text('START'), findsOneWidget);
-      expect(find.text('Tap anywhere'), findsOneWidget);
-      expect(find.text('2 BACK'), findsOneWidget);
-      expect(find.text('00 / 20'), findsOneWidget);
-      expect(find.text('—'), findsOneWidget);
-      expect(find.byIcon(Icons.refresh_rounded), findsNothing);
+        await tester.pumpWidget(
+          wrapScreen(
+            EchoPlayScreen(
+              initialSequence: sequence,
+              echoStatsRepository: repo,
+              feedbackController: feedback,
+              wallClock: () => DateTime.utc(2026, 12, 23),
+            ),
+          ),
+        );
+        await tester.pump();
 
-      // Start after ready tap buffer
-      await tester.pump(EchoPlayScreen.readyTapBuffer);
-      await tester.tap(find.byKey(const Key('echo_ready_tap_overlay')));
-      await tester.pump();
+        // Ready state checks
+        expect(find.text('START'), findsOneWidget);
+        expect(find.text('Tap anywhere'), findsOneWidget);
+        expect(find.text('2 BACK'), findsOneWidget);
+        expect(find.text('00 / 20'), findsOneWidget);
+        expect(find.text('—'), findsOneWidget);
+        expect(find.byIcon(Icons.refresh_rounded), findsNothing);
 
-      // Step 0 (warmup): cell 0 lit in #F6C324, button shows MEMORIZE...
-      expect(find.text('MEMORIZE...'), findsOneWidget);
-      expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
-      final litCell0 = tester.widget<AnimatedContainer>(
-        find.byKey(const Key('echo_cell_0')),
-      );
-      expect(
-        (litCell0.decoration! as BoxDecoration).color,
-        GameModePresentation.echo.accentColor,
-      );
+        // Start after ready tap buffer
+        await tester.pump(EchoPlayScreen.readyTapBuffer);
+        await tester.tap(find.byKey(const Key('echo_ready_tap_overlay')));
+        await tester.pump();
 
-      // After 650 ms stimulusDuration, cell 0 dims back to card color (#1E1E1E)
-      await tester.pump(EchoConfig.defaultStimulusDuration);
-      final dimmedCell0 = tester.widget<AnimatedContainer>(
-        find.byKey(const Key('echo_cell_0')),
-      );
-      expect(
-        (dimmedCell0.decoration! as BoxDecoration).color,
-        FocusGridPalette.dark.card,
-      );
+        // Step 0 (warmup): cell 0 lit in #F6C324, button shows MEMORIZE...
+        expect(find.text('MEMORIZE...'), findsOneWidget);
+        expect(
+          find.bySemanticsLabel('Memorize square position'),
+          findsOneWidget,
+        );
+        expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
+        final litCell0 = tester.widget<AnimatedContainer>(
+          find.byKey(const Key('echo_cell_0')),
+        );
+        expect(
+          (litCell0.decoration! as BoxDecoration).color,
+          GameModePresentation.echo.accentColor,
+        );
 
-      // Finish warmup step 0 and warmup step 1
-      await tester.pump(EchoConfig.defaultInterStimulusDuration);
-      expect(find.text('MEMORIZE...'), findsOneWidget);
-      await tester.pump(config.stepDuration);
+        // After 650 ms stimulusDuration, cell 0 dims back to card color (#1E1E1E)
+        await tester.pump(EchoConfig.defaultStimulusDuration);
+        final dimmedCell0 = tester.widget<AnimatedContainer>(
+          find.byKey(const Key('echo_cell_0')),
+        );
+        expect(
+          (dimmedCell0.decoration! as BoxDecoration).color,
+          FocusGridPalette.dark.card,
+        );
 
-      // Step 2 (evaluated #1, match): MATCH is now active
-      expect(find.text('MATCH'), findsOneWidget);
-      await tester.tap(find.byKey(const Key('echo_match_button')));
-      await tester.pump();
-      expect(find.text('✓  MATCH'), findsOneWidget);
-      expect(sound.events, contains('tap:liquid_plop'));
-      await tester.pump(config.stepDuration);
-      expect(find.text('01 / 20'), findsOneWidget);
-
-      // Step 3 (evaluated #2, match -> no tap -> miss)
-      await tester.pump(config.stepDuration);
-      expect(find.text('02 / 20'), findsOneWidget);
-      expect(find.byKey(const Key('echo_missed_cue')), findsOneWidget);
-
-      // Step 4 (evaluated #3, non-match -> tap -> falseAlarm)
-      await tester.tap(find.byKey(const Key('echo_match_button')));
-      await tester.pump();
-      expect(find.text('✕  WRONG'), findsOneWidget);
-      await tester.pump(config.stepDuration);
-      expect(find.text('03 / 20'), findsOneWidget);
-
-      // Step 5 (evaluated #4, non-match -> correctRejection)
-      await tester.pump(config.stepDuration);
-
-      // Step 6 (evaluated #5, match -> hit)
-      await tester.tap(find.byKey(const Key('echo_match_button')));
-      await tester.pump();
-      await tester.pump(config.stepDuration);
-
-      // Steps 7..21 (remaining 15 non-match steps)
-      for (var i = 0; i < 15; i++) {
+        // Finish warmup step 0 and warmup step 1
+        await tester.pump(EchoConfig.defaultInterStimulusDuration);
+        expect(find.text('MEMORIZE...'), findsOneWidget);
         await tester.pump(config.stepDuration);
+
+        // Step 2 (evaluated #1, match): ECHO is now active
+        expect(find.text('ECHO'), findsOneWidget);
+        expect(find.bySemanticsLabel('Echo'), findsOneWidget);
+        await tester.tap(find.byKey(const Key('echo_match_button')));
+        await tester.pump();
+        expect(find.text('✓  ECHO'), findsOneWidget);
+        expect(sound.events, contains('tap:liquid_plop'));
+        await tester.pump(config.stepDuration);
+        expect(find.text('01 / 20'), findsOneWidget);
+
+        // Step 3 (evaluated #2, match -> no tap -> miss)
+        await tester.pump(config.stepDuration);
+        expect(find.text('02 / 20'), findsOneWidget);
+        expect(find.byKey(const Key('echo_missed_cue')), findsOneWidget);
+
+        // Step 4 (evaluated #3, non-match -> tap -> falseAlarm)
+        await tester.tap(find.byKey(const Key('echo_match_button')));
+        await tester.pump();
+        expect(find.text('✕  WRONG'), findsOneWidget);
+        await tester.pump(config.stepDuration);
+        expect(find.text('03 / 20'), findsOneWidget);
+
+        // Step 5 (evaluated #4, non-match -> correctRejection)
+        await tester.pump(config.stepDuration);
+
+        // Step 6 (evaluated #5, match -> hit)
+        await tester.tap(find.byKey(const Key('echo_match_button')));
+        await tester.pump();
+        await tester.pump(config.stepDuration);
+
+        // Steps 7..21 (remaining 15 non-match steps)
+        for (var i = 0; i < 15; i++) {
+          await tester.pump(config.stepDuration);
+        }
+        await tester.pumpAndSettle();
+
+        // Result dialog: 2 hits / (2 + 1 miss + 1 falseAlarm) = 50%
+        expect(
+          tester
+              .widget<Text>(find.byKey(const Key('echo_result_accuracy')))
+              .data,
+          '50%',
+        );
+        expect(
+          tester.widget<Text>(find.byKey(const Key('echo_hud_best'))).data,
+          '50%',
+        );
+        expect(find.text('NEW BEST!'), findsOneWidget);
+        expect(find.text('Hits: 2/3 · False taps: 1'), findsOneWidget);
+        expect(find.text('Play again (2 back)'), findsOneWidget);
+        expect(sound.events, contains('newBest:liquid_plop'));
+        expect(await repo.getBestAccuracy(nLevel: 2, rounds: 20), 50);
+
+        // Switching to 3 back from result modal resets to 00 / 20
+        await tester.tap(find.text('3 back'));
+        await tester.pumpAndSettle();
+        expect(find.text('3 BACK'), findsOneWidget);
+        expect(find.text('00 / 20'), findsOneWidget);
+        expect(find.text('START'), findsOneWidget);
+
+        // Clear readyBufferTimer before test teardown
+        await tester.pump(EchoPlayScreen.readyTapBuffer);
+      } finally {
+        semantics.dispose();
       }
-      await tester.pumpAndSettle();
-
-      // Result dialog: 2 hits / (2 + 1 miss + 1 falseAlarm) = 50%
-      expect(
-        tester.widget<Text>(find.byKey(const Key('echo_result_accuracy'))).data,
-        '50%',
-      );
-      expect(
-        tester.widget<Text>(find.byKey(const Key('echo_hud_best'))).data,
-        '50%',
-      );
-      expect(find.text('NEW BEST!'), findsOneWidget);
-      expect(find.text('Hits: 2/3 · False taps: 1'), findsOneWidget);
-      expect(find.text('Play again (2 back)'), findsOneWidget);
-      expect(sound.events, contains('newBest:liquid_plop'));
-      expect(await repo.getBestAccuracy(nLevel: 2, rounds: 20), 50);
-
-      // Switching to 3 back from result modal resets to 00 / 20
-      await tester.tap(find.text('3 back'));
-      await tester.pumpAndSettle();
-      expect(find.text('3 BACK'), findsOneWidget);
-      expect(find.text('00 / 20'), findsOneWidget);
-      expect(find.text('START'), findsOneWidget);
-
-      // Clear readyBufferTimer before test teardown
-      await tester.pump(EchoPlayScreen.readyTapBuffer);
     },
   );
 
@@ -354,7 +366,7 @@ void main() {
   });
 
   testWidgets(
-    'ignores tap before readyTapBuffer, supports Space key, ignores second Match tap, and survives storage error',
+    'ignores tap before readyTapBuffer, supports Space key, ignores second Echo tap, and survives storage error',
     (tester) async {
       // N = 2, rounds = 20 -> 22 steps:
       // Warmup: [0, 1]
@@ -413,12 +425,12 @@ void main() {
       // Advance past 2 warmup steps into step 2 (match).
       await tester.pump(config.stepDuration);
       await tester.pump(config.stepDuration);
-      expect(find.text('MATCH'), findsOneWidget);
+      expect(find.text('ECHO'), findsOneWidget);
 
-      // Space submits Match; second tap in the same step is ignored.
+      // Space submits Echo; second tap in the same step is ignored.
       await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
       await tester.pump();
-      expect(find.text('✓  MATCH'), findsOneWidget);
+      expect(find.text('✓  ECHO'), findsOneWidget);
       await tester.tap(find.byKey(const Key('echo_match_button')));
       await tester.pump();
 

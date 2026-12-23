@@ -74,20 +74,24 @@ void main() {
 
       expect(echo.subtitle, 'Echo · Working Memory');
       expect(echo.accentedTitlePrefix, isNull);
-      expect(echo.titleFor(2), 'Match 2 Back');
-      expect(echo.titleFor(3), 'Match 3 Back');
-      expect(echo.titleFor(4), 'Match 4 Back');
+      expect(echo.titleFor(2), 'Echo 2 Back');
+      expect(echo.titleFor(3), 'Echo 3 Back');
+      expect(echo.titleFor(4), 'Echo 4 Back');
+      expect(
+        echo.descriptionFor(1),
+        'Tap Echo when the square repeats 1 step back.',
+      );
       expect(
         echo.descriptionFor(2),
-        'Tap Match when the tile repeats 2 steps back.',
+        'Tap Echo when the square repeats 2 steps back.',
       );
       expect(
         echo.descriptionFor(3),
-        'Tap Match when the tile repeats 3 steps back.',
+        'Tap Echo when the square repeats 3 steps back.',
       );
       expect(
         echo.descriptionFor(4),
-        'Tap Match when the tile repeats 4 steps back.',
+        'Tap Echo when the square repeats 4 steps back.',
       );
     });
   });

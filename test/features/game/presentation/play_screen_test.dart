@@ -1138,7 +1138,7 @@ void main() {
   );
 
   testWidgets(
-    'result modal shows only the remaining 2 supported sizes for Switch 4x4 (6x6 and 8x8)',
+    'result modal shows only the remaining supported size for Switch 4x4 (6x6)',
     (tester) async {
       var elapsed = Duration.zero;
       final board = Board.fromTiles(
@@ -1172,50 +1172,9 @@ void main() {
 
       expect(find.text('Play again (4×4)'), findsOneWidget);
       expect(find.text('6×6'), findsOneWidget);
-      expect(find.text('8×8'), findsOneWidget);
       expect(find.text('3×3'), findsNothing);
       expect(find.text('5×5'), findsNothing);
-    },
-  );
-
-  testWidgets(
-    'Switch 8x8 PlayScreen renders 64 tiles cleanly on 375x667 without overflow',
-    (tester) async {
-      tester.view.physicalSize = const Size(375, 667);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.reset);
-
-      final board = Board.fromTiles(
-        side: 8,
-        mode: GameMode.switchGrid,
-        tiles: Board.generateSequence(side: 8, mode: GameMode.switchGrid),
-      );
-
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.dark(),
-          home: PlayScreen(
-            boardSide: 8,
-            mode: GameMode.switchGrid,
-            initialBoard: board,
-            bestTimesRepository: InMemoryBestTimesRepository(const {}, {
-              (GameMode.switchGrid, 8): const Duration(seconds: 54),
-            }),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      await tester.pump(PlayScreen.readyTapBuffer);
-      await tester.tap(find.byKey(const Key('ready_tap_overlay')));
-      await tester.pump(PlayScreen.clickThroughGuard);
-
-      expect(tester.takeException(), isNull);
-      expect(find.byKey(const Key('board_cell_0')), findsOneWidget);
-      expect(find.byKey(const Key('board_cell_63')), findsOneWidget);
-      // Blue 1 and white 1 both exist; blue 32 and white 32 both exist.
-      expect(find.text('32'), findsNWidgets(2));
-      expect(find.text('1'), findsNWidgets(2));
+      expect(find.text('8×8'), findsNothing);
     },
   );
 }

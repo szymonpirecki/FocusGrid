@@ -16,7 +16,7 @@ enum GameMode {
     storageId: 'switch_grid',
     bestTimeKeyPrefix: 'switch_grid',
     label: 'Switch',
-    supportedGridSizes: [4, 6, 8],
+    supportedGridSizes: [4, 6],
     defaultGridSize: 4,
   ),
 
@@ -29,7 +29,7 @@ enum GameMode {
     defaultGridSize: 4,
   ),
 
-  /// Spatial N-Back variant: fixed 3×3 grid with timed flashes and Match action.
+  /// Spatial N-Back variant: fixed 3×3 grid with timed flashes and Echo action.
   echo(
     storageId: 'echo',
     bestTimeKeyPrefix: 'echo',
@@ -66,7 +66,7 @@ enum GameMode {
   ///
   /// Keeps [candidate] if supported; otherwise falls back smoothly to the
   /// nearest supported size (preferring the smaller size on ties, e.g. `5 -> 4`
-  /// for [switchGrid], `8 -> 6` for [schulte]/[ghost], legacy `3 -> 4`).
+  /// for [switchGrid], `8 -> 6` for [schulte]/[switchGrid]/[ghost], legacy `3 -> 4`).
   int resolveGridSize(int? candidate) {
     if (supportedGridSizes.isEmpty) {
       return defaultGridSize;

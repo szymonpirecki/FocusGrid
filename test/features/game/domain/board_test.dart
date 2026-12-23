@@ -294,7 +294,7 @@ void main() {
 
       test('exposes per-mode supportedGridSizes and resolves fallback sizes safely', () {
         expect(GameMode.schulte.supportedGridSizes, const [4, 5, 6]);
-        expect(GameMode.switchGrid.supportedGridSizes, const [4, 6, 8]);
+        expect(GameMode.switchGrid.supportedGridSizes, const [4, 6]);
         expect(GameMode.ghost.supportedGridSizes, const [4, 5, 6]);
         expect(GameMode.echo.supportedGridSizes, isEmpty);
 
@@ -310,6 +310,7 @@ void main() {
 
         // Unsupported sizes fall back smoothly to nearest supported size.
         expect(GameMode.switchGrid.resolveGridSize(5), 4);
+        expect(GameMode.switchGrid.resolveGridSize(8), 6);
         expect(GameMode.schulte.resolveGridSize(8), 6);
         expect(GameMode.ghost.resolveGridSize(8), 6);
 

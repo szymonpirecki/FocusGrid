@@ -8,6 +8,7 @@ import 'package:focus_grid/core/theme/app_theme.dart';
 import 'package:focus_grid/features/game/domain/game_mode.dart';
 import 'package:focus_grid/features/game/domain/game_mode_repository.dart';
 import 'package:focus_grid/features/game/domain/game_result.dart';
+import 'package:focus_grid/features/game/presentation/echo_play_screen.dart';
 import 'package:focus_grid/features/game/presentation/game_mode_presentation.dart';
 import 'package:focus_grid/features/game/presentation/play_screen.dart';
 import 'package:focus_grid/features/stats/domain/best_times_repository.dart';
@@ -420,8 +421,8 @@ void main() {
       expect(bannerColor(), GameModePresentation.switchGrid.accentColor);
       expect(find.text('4×4'), findsOneWidget);
       expect(find.text('6×6'), findsOneWidget);
-      expect(find.text('8×8'), findsOneWidget);
       expect(find.text('5×5'), findsNothing);
+      expect(find.text('8×8'), findsNothing);
 
       // Logo pictogram updates its 8 colored squares while keeping top-right white.
       for (var i = 0; i < 9; i++) {
@@ -462,19 +463,18 @@ void main() {
       );
       expect(find.text('Best time: 00:11:20'), findsOneWidget);
 
-      // Selecting 8x8 keeps mini-grid preview capped at 6x6 (36 cells) for tap comfort,
-      // while updating Switch description to 1–32 / 32–1.
-      await tester.tap(find.text('8×8'));
+      // Selecting 6x6 resizes mini-grid to 36 cells and updates Switch description.
+      await tester.tap(find.text('6×6'));
       await tester.pumpAndSettle();
       expect(modeGridCellCount(), 36);
       expect(
         find.text(
-          'Take turns: blue 1\u2060–\u206032, white\u00A032\u2060–\u20601.',
+          'Take turns: blue 1\u2060–\u206018, white\u00A018\u2060–\u20601.',
         ),
         findsOneWidget,
       );
 
-      // Switching from Switch 8x8 to Schulte falls back smoothly to 6x6.
+      // Switching from Switch 6x6 to Schulte preserves 6x6.
       await tester.tap(find.byKey(const Key('game_mode_tile_schulte')));
       await tester.pumpAndSettle();
       expect(find.text('Tap 1\u2060–\u206036 in order.'), findsOneWidget);
@@ -710,12 +710,19 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      final schulteTitleTop = tester
+          .getTopLeft(find.byKey(const Key('home_mode_title')))
+          .dy;
       final echoTileFinder = find.byKey(const Key('game_mode_tile_echo'));
       expect(echoTileFinder, findsOneWidget);
 
       await tester.tap(echoTileFinder);
       await tester.pumpAndSettle();
 
+      expect(
+        tester.getTopLeft(find.byKey(const Key('home_mode_title'))).dy,
+        schulteTitleTop,
+      );
       final bannerBox = tester.widget<AnimatedContainer>(
         find.byKey(const Key('home_header_banner')),
       );
@@ -724,9 +731,9 @@ void main() {
         GameModePresentation.echo.accentColor,
       );
       expect(find.text('Echo · Working Memory'), findsOneWidget);
-      expect(find.text('Match 2 Back', findRichText: true), findsOneWidget);
+      expect(find.text('Echo 2 Back', findRichText: true), findsOneWidget);
       expect(
-        find.text('Tap Match when the tile repeats 2 steps back.'),
+        find.text('Tap Echo when the square repeats 2 steps back.'),
         findsOneWidget,
       );
       expect(find.text('STEPS BACK'), findsOneWidget);
@@ -739,9 +746,9 @@ void main() {
       // Select 3 steps back -> no record yet
       await tester.tap(find.byKey(const Key('echo_level_3')));
       await tester.pumpAndSettle();
-      expect(find.text('Match 3 Back', findRichText: true), findsOneWidget);
+      expect(find.text('Echo 3 Back', findRichText: true), findsOneWidget);
       expect(
-        find.text('Tap Match when the tile repeats 3 steps back.'),
+        find.text('Tap Echo when the square repeats 3 steps back.'),
         findsOneWidget,
       );
       expect(find.text('No record yet'), findsOneWidget);
@@ -761,7 +768,7 @@ void main() {
       expect(find.text('75%'), findsOneWidget);
       expect(find.text('START'), findsOneWidget);
 
-      await tester.pump(PlayScreen.readyTapBuffer);
+      await tester.pump(EchoPlayScreen.readyTapBuffer);
     },
   );
 }

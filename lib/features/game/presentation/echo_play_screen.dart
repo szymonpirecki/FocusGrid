@@ -23,7 +23,7 @@ enum _EchoButtonFeedback { none, hit, falseAlarm }
 
 /// Active gameplay screen for the **Echo** (Spatial N-Back) mini-game.
 ///
-/// Runs a fixed 3×3 spatial flash sequence with a single ergonomic `MATCH`
+/// Runs a fixed 3×3 spatial flash sequence with a single ergonomic `ECHO`
 /// action button below the board, cleanly isolated from the timed race
 /// mechanics of [PlayScreen].
 class EchoPlayScreen extends StatefulWidget {
@@ -95,7 +95,7 @@ class _EchoPlayScreenState extends State<EchoPlayScreen>
     _currentNLevel = widget.initialSequence?.config.nLevel ?? widget.nLevel;
     _currentRounds = widget.initialSequence?.config.rounds ?? widget.rounds;
     _pendingInitialSequence = widget.initialSequence;
-    _enterReadyState();
+    _enterReadyState(notify: false);
   }
 
   @override
@@ -122,25 +122,33 @@ class _EchoPlayScreenState extends State<EchoPlayScreen>
     _missedCueTimer = null;
   }
 
-  void _enterReadyState({int? nLevel}) {
+  void _enterReadyState({int? nLevel, bool notify = true}) {
     _sessionGeneration++;
     _cancelAllTimers();
     _shakeController.stop();
     _shakeController.reset();
 
-    if (nLevel != null) {
-      if (nLevel != _currentNLevel) {
-        _bestAccuracy = null;
+    void applyState() {
+      if (nLevel != null) {
+        if (nLevel != _currentNLevel) {
+          _bestAccuracy = null;
+        }
+        _currentNLevel = nLevel;
+        _pendingInitialSequence = null;
       }
-      _currentNLevel = nLevel;
-      _pendingInitialSequence = null;
+
+      _session = null;
+      _isStimulusLit = false;
+      _buttonFeedback = _EchoButtonFeedback.none;
+      _showMissedCue = false;
+      _canStartFromReady = false;
     }
 
-    _session = null;
-    _isStimulusLit = false;
-    _buttonFeedback = _EchoButtonFeedback.none;
-    _showMissedCue = false;
-    _canStartFromReady = false;
+    if (notify && mounted) {
+      setState(applyState);
+    } else {
+      applyState();
+    }
 
     unawaited(_loadBestAccuracy(_currentNLevel, _currentRounds));
 
@@ -417,9 +425,7 @@ class _EchoPlayScreenState extends State<EchoPlayScreen>
 
     if (!mounted || generation != _sessionGeneration) return;
     if (nextNLevel != null) {
-      setState(() {
-        _enterReadyState(nLevel: nextNLevel);
-      });
+      _enterReadyState(nLevel: nextNLevel);
     } else {
       Navigator.of(context).pop();
     }
@@ -585,11 +591,7 @@ class _EchoPlayScreenState extends State<EchoPlayScreen>
               showReset: !isReady,
               feedbackController: widget.feedbackController,
               onBackTap: () => Navigator.of(context).pop(),
-              onResetTap: () {
-                setState(() {
-                  _enterReadyState();
-                });
-              },
+              onResetTap: _enterReadyState,
             ),
             Expanded(child: SafeArea(top: false, child: playArea)),
           ],
@@ -978,7 +980,7 @@ class _EchoMatchButton extends StatelessWidget {
       Color textColor,
       String label,
     ) = switch ((isReady, isWarmup, feedback)) {
-      (true, _, _) => (palette.card, palette.border, palette.inkMuted, 'MATCH'),
+      (true, _, _) => (palette.card, palette.border, palette.inkMuted, 'ECHO'),
       (false, true, _) => (
         palette.card,
         palette.border,
@@ -989,7 +991,7 @@ class _EchoMatchButton extends StatelessWidget {
         hitColor,
         hitColor,
         palette.onAccent,
-        '✓  MATCH',
+        '✓  ECHO',
       ),
       (false, false, _EchoButtonFeedback.falseAlarm) => (
         palette.cardFound,
@@ -1001,15 +1003,24 @@ class _EchoMatchButton extends StatelessWidget {
         canTap ? accentColor : palette.card,
         canTap ? accentColor : palette.border,
         canTap ? palette.onAccent : palette.inkMuted,
-        'MATCH',
+        'ECHO',
       ),
     };
 
+    final semanticLabel = switch ((isReady, isWarmup, feedback)) {
+      (false, true, _) => 'Memorize square position',
+      (false, false, _EchoButtonFeedback.hit) => 'Correct echo',
+      (false, false, _EchoButtonFeedback.falseAlarm) => 'Wrong echo',
+      _ => 'Echo',
+    };
+
     return Semantics(
+      container: true,
       button: true,
       enabled: isInteractive,
       excludeSemantics: true,
-      label: isWarmup ? 'Memorize position' : 'Match',
+      onTap: isInteractive ? onTap : null,
+      label: semanticLabel,
       child: AnimatedContainer(
         key: const Key('echo_match_button'),
         duration: reduceMotion

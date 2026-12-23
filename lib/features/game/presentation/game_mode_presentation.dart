@@ -20,7 +20,7 @@ final class GameModePresentation {
   /// Subtitle displayed under the FocusGrid wordmark on the header banner.
   final String subtitle;
 
-  /// Optional leading prefix of [titleForSide] highlighted with [accentColor].
+  /// Optional leading prefix of [titleFor] highlighted with [accentColor].
   final String? accentedTitlePrefix;
 
   /// Builds the dynamic card title for the mode's primary parameter
@@ -85,11 +85,11 @@ final class GameModePresentation {
     return 'Tap 1\u2060–\u2060$count in order. Numbers vanish after 1.';
   }
 
-  static String _echoTitle(int nLevel) => 'Match $nLevel Back';
+  static String _echoTitle(int nLevel) => 'Echo $nLevel Back';
 
   static String _echoDescription(int nLevel) {
     final stepWord = nLevel == 1 ? 'step' : 'steps';
-    return 'Tap Match when the tile repeats $nLevel $stepWord back.';
+    return 'Tap Echo when the square repeats $nLevel $stepWord back.';
   }
 
   static const GameModePresentation schulte = GameModePresentation(
