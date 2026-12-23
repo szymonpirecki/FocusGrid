@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:focus_grid/features/game/domain/board.dart';
+import 'package:focus_grid/features/game/domain/game_mode.dart';
 import 'package:focus_grid/features/game/domain/game_result.dart';
 import 'package:focus_grid/features/game/domain/game_session.dart';
+import 'package:focus_grid/features/game/domain/grid_tile_item.dart';
 import 'package:focus_grid/features/game/domain/tap_result.dart';
 
 void main() {
@@ -98,6 +100,127 @@ void main() {
       elapsed += const Duration(seconds: 10);
       expect(session.elapsed, const Duration(seconds: 6, milliseconds: 500));
       expect(session.tap(4), TapResult.ignored);
+    });
+
+    group('GameMode.switchGrid', () {
+      test('treats tapping white 3 as a miss when target is blue 3', () {
+        final sequence = Board.generateSequence(
+          side: 4,
+          mode: GameMode.switchGrid,
+        );
+        final board = Board.fromTiles(
+          side: 4,
+          mode: GameMode.switchGrid,
+          tiles: sequence,
+        );
+        var switchElapsed = Duration.zero;
+        final switchSession = GameSession(
+          board: board,
+          elapsedClock: () => switchElapsed,
+          wallClock: () => completedAt,
+        );
+
+        // Advance to step 4: 1(B), 8(W), 2(B), 7(W) -> next is 3(B).
+        for (var i = 0; i < 4; i++) {
+          expect(switchSession.tapTile(sequence[i]), TapResult.hit);
+        }
+
+        final blueThree = sequence[4];
+        final whiteThree = sequence.firstWhere(
+          (tile) => tile.value == 3 && tile.series == TileSeries.secondary,
+        );
+        expect(switchSession.expectedTile, blueThree);
+        expect(whiteThree.stepIndex, isNot(blueThree.stepIndex));
+
+        // Tapping white 3 instead of blue 3 must be a miss and lock the board.
+        expect(switchSession.tapTile(whiteThree), TapResult.miss);
+        expect(switchSession.isLocked, isTrue);
+        expect(switchSession.expectedTile, blueThree);
+
+        // After lockout clears, tapping blue 3 succeeds.
+        switchElapsed += const Duration(seconds: 1);
+        expect(switchSession.tapTile(blueThree), TapResult.hit);
+        expect(switchSession.expectedStepIndex, 5);
+      });
+
+      test('completes a full 3x3 Switch round and records switchGrid mode', () {
+        final sequence = Board.generateSequence(
+          side: 3,
+          mode: GameMode.switchGrid,
+        );
+        final board = Board.fromTiles(
+          side: 3,
+          mode: GameMode.switchGrid,
+          tiles: sequence.reversed.toList(),
+        );
+        var switchElapsed = Duration.zero;
+        final switchSession = GameSession(
+          board: board,
+          elapsedClock: () => switchElapsed,
+          wallClock: () => completedAt,
+        );
+
+        for (var i = 0; i < sequence.length - 1; i++) {
+          expect(switchSession.expectedTile, sequence[i]);
+          expect(switchSession.foundCount, i);
+          expect(switchSession.tapTile(sequence[i]), TapResult.hit);
+        }
+
+        switchElapsed += const Duration(seconds: 5, milliseconds: 250);
+        expect(switchSession.tapTile(sequence.last), TapResult.finished);
+        expect(switchSession.isFinished, isTrue);
+        expect(switchSession.expectedTile, isNull);
+        expect(switchSession.foundCount, 9);
+        expect(
+          switchSession.result,
+          GameResult(
+            boardSide: 3,
+            mode: GameMode.switchGrid,
+            elapsed: const Duration(seconds: 5, milliseconds: 250),
+            completedAt: completedAt,
+          ),
+        );
+      });
+
+      test('ignores tapping an already-found tile without locking', () {
+        final sequence = Board.generateSequence(
+          side: 3,
+          mode: GameMode.switchGrid,
+        );
+        final board = Board.fromTiles(
+          side: 3,
+          mode: GameMode.switchGrid,
+          tiles: sequence,
+        );
+        final switchSession = GameSession(
+          board: board,
+          elapsedClock: () => Duration.zero,
+          wallClock: () => completedAt,
+        );
+
+        expect(switchSession.tapTile(sequence[0]), TapResult.hit);
+        expect(switchSession.tapTile(sequence[1]), TapResult.hit);
+
+        // Re-tapping previously found tiles is ignored and does not trigger lockout.
+        expect(switchSession.tapTile(sequence[0]), TapResult.ignored);
+        expect(switchSession.tapTile(sequence[1]), TapResult.ignored);
+        expect(switchSession.isLocked, isFalse);
+        expect(switchSession.expectedStepIndex, 2);
+      });
+
+      test(
+        'throws StateError when convenience tap(int) is used in switchGrid',
+        () {
+          final board = Board(side: 3, mode: GameMode.switchGrid);
+          final switchSession = GameSession(
+            board: board,
+            elapsedClock: () => Duration.zero,
+            wallClock: () => completedAt,
+          );
+
+          expect(() => switchSession.tap(1), throwsStateError);
+        },
+      );
     });
   });
 }

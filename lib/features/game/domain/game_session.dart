@@ -1,11 +1,13 @@
 import 'board.dart';
+import 'game_mode.dart';
 import 'game_result.dart';
+import 'grid_tile_item.dart';
 import 'tap_result.dart';
 
 typedef Clock = DateTime Function();
 typedef ElapsedClock = Duration Function();
 
-/// Manages the state and rules of a single Schulte table playthrough.
+/// Manages the state and rules of a single FocusGrid playthrough.
 ///
 /// The timer starts immediately when the session is created (classic rules)
 /// using a monotonic clock. Each wrong tap locks the board for
@@ -18,7 +20,7 @@ final class GameSession {
   final ElapsedClock _elapsedClock;
   final Clock _wallClock;
 
-  int _expectedNumber = 1;
+  int _expectedStepIndex = 0;
   Duration? _lockedUntilElapsed;
   Duration? _finishedElapsed;
   GameResult? _result;
@@ -48,8 +50,18 @@ final class GameSession {
     return raw.isNegative ? Duration.zero : raw;
   }
 
-  /// The next number the player must tap, or `null` when the game is finished.
-  int? get expectedNumber => isFinished ? null : _expectedNumber;
+  /// 0-based index of the next expected step, or `null` when finished.
+  int? get expectedStepIndex => isFinished ? null : _expectedStepIndex;
+
+  /// The next tile the player must tap, or `null` when the game is finished.
+  GridTileItem? get expectedTile =>
+      isFinished ? null : board.sequence[_expectedStepIndex];
+
+  /// Numeric value of the next expected tile, or `null` when finished.
+  int? get expectedNumber => expectedTile?.value;
+
+  /// Number of tiles already found in this session (`0 .. board.size`).
+  int get foundCount => isFinished ? board.size : _expectedStepIndex;
 
   bool get isFinished => _finishedElapsed != null;
 
@@ -69,29 +81,60 @@ final class GameSession {
 
   GameResult? get result => _result;
 
-  TapResult tap(int value) {
-    if (isFinished || isLocked || value < _expectedNumber) {
+  /// Handles tapping a specific [tile], validating by its unique [stepIndex]
+  /// (and full tile identity) rather than display value alone.
+  TapResult tapTile(GridTileItem tile) {
+    if (isFinished || isLocked) {
       return TapResult.ignored;
     }
 
-    if (value != _expectedNumber) {
+    if (tile.stepIndex >= 0 &&
+        tile.stepIndex < _expectedStepIndex &&
+        board.sequence[tile.stepIndex] == tile) {
+      return TapResult.ignored;
+    }
+
+    final expected = board.sequence[_expectedStepIndex];
+    if (tile != expected) {
       _lockedUntilElapsed = _currentElapsed() + lockoutDuration;
       return TapResult.miss;
     }
 
-    if (_expectedNumber == board.size) {
+    if (_expectedStepIndex == board.size - 1) {
       final finishedElapsed = _currentElapsed();
       _finishedElapsed = finishedElapsed;
       _lockedUntilElapsed = null;
       _result = GameResult(
         boardSide: board.side,
+        mode: board.mode,
         elapsed: finishedElapsed,
         completedAt: _wallClock(),
       );
       return TapResult.finished;
     }
 
-    _expectedNumber++;
+    _expectedStepIndex++;
     return TapResult.hit;
+  }
+
+  /// Convenience tap handler for classic Schulte boards where values uniquely
+  /// map to steps (`1 .. N²`).
+  ///
+  /// Throws [StateError] if called on a non-[GameMode.schulte] board; use
+  /// [tapTile] instead.
+  TapResult tap(int value) {
+    if (board.mode != GameMode.schulte) {
+      throw StateError(
+        'GameSession.tap(int) is only supported for GameMode.schulte; '
+        'use tapTile(GridTileItem) for ${board.mode}.',
+      );
+    }
+    return tapTile(
+      GridTileItem(
+        stepIndex: value - 1,
+        value: value,
+        series: TileSeries.primary,
+      ),
+    );
   }
 }

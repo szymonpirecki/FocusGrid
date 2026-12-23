@@ -2,8 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../domain/board.dart';
+import '../../domain/game_mode.dart';
+import '../../domain/grid_tile_item.dart';
+import '../game_mode_presentation.dart';
 
-/// Responsive square grid displaying all cells of a Schulte [Board]
+/// Responsive square grid displaying all cells of a FocusGrid [Board]
 /// in the high-contrast Terminal Wayfinding signage grammar.
 ///
 /// When [board] is `null`, renders blank placeholder tiles of size [side]×[side]
@@ -11,18 +14,18 @@ import '../../domain/board.dart';
 class BoardGrid extends StatelessWidget {
   final int side;
   final Board? board;
-  final int? expectedNumber;
-  final int? wrongNumber;
+  final int? expectedStepIndex;
+  final int? wrongStepIndex;
   final bool isLocked;
   final bool showFixationDot;
-  final ValueChanged<int> onCellTap;
+  final ValueChanged<GridTileItem> onCellTap;
 
   const BoardGrid({
     super.key,
     required this.side,
     required this.board,
-    required this.expectedNumber,
-    required this.wrongNumber,
+    required this.expectedStepIndex,
+    required this.wrongStepIndex,
     required this.isLocked,
     required this.onCellTap,
     this.showFixationDot = true,
@@ -51,17 +54,20 @@ class BoardGrid extends StatelessWidget {
           return _PlaceholderCell(boardSide: effectiveSide);
         }
 
-        final value = activeBoard.values[index];
-        final isFound = expectedNumber == null || value < expectedNumber!;
-        final isWrong = wrongNumber == value;
+        final tile = activeBoard.tiles[index];
+        final isFound =
+            expectedStepIndex == null || tile.stepIndex < expectedStepIndex!;
+        final isWrong = wrongStepIndex == tile.stepIndex;
 
         return _BoardCell(
-          value: value,
+          key: Key('board_cell_${tile.stepIndex}'),
+          tile: tile,
+          mode: activeBoard.mode,
           boardSide: effectiveSide,
           isFound: isFound,
           isWrong: isWrong,
           isLocked: isLocked,
-          onTap: () => onCellTap(value),
+          onTap: () => onCellTap(tile),
         );
       },
     );
@@ -124,7 +130,8 @@ class _PlaceholderCell extends StatelessWidget {
 }
 
 class _BoardCell extends StatefulWidget {
-  final int value;
+  final GridTileItem tile;
+  final GameMode mode;
   final int boardSide;
   final bool isFound;
   final bool isWrong;
@@ -132,7 +139,9 @@ class _BoardCell extends StatefulWidget {
   final VoidCallback onTap;
 
   const _BoardCell({
-    required this.value,
+    super.key,
+    required this.tile,
+    required this.mode,
     required this.boardSide,
     required this.isFound,
     required this.isWrong,
@@ -159,6 +168,10 @@ class _BoardCellState extends State<_BoardCell> {
   Widget build(BuildContext context) {
     final palette = FocusGridPalette.of(context);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final modeAccent = GameModePresentation.forMode(widget.mode).accentColor;
+    final isPrimarySwitchTile =
+        widget.mode == GameMode.switchGrid &&
+        widget.tile.series == TileSeries.primary;
 
     final backgroundColor = switch ((widget.isWrong, widget.isFound)) {
       (true, _) => palette.error,
@@ -169,13 +182,16 @@ class _BoardCellState extends State<_BoardCell> {
     final textColor = switch ((widget.isWrong, widget.isFound)) {
       (true, _) => palette.ink,
       (false, true) => palette.inkFound,
-      (false, false) => palette.ink,
+      (false, false) => isPrimarySwitchTile ? modeAccent : palette.ink,
     };
 
     final borderColor = switch ((widget.isWrong, widget.isFound)) {
       (true, _) => palette.error,
       (false, true) => palette.borderFound,
-      (false, false) => palette.border,
+      (false, false) =>
+        isPrimarySwitchTile
+            ? modeAccent.withValues(alpha: 0.42)
+            : palette.border,
     };
 
     final radius = _tileBorderRadius(widget.boardSide);
@@ -183,12 +199,14 @@ class _BoardCellState extends State<_BoardCell> {
 
     final isInteractive = !widget.isLocked && !widget.isFound;
 
+    final baseLabel = widget.mode == GameMode.switchGrid
+        ? '${widget.tile.series == TileSeries.primary ? 'Blue' : 'White'} number ${widget.tile.value}'
+        : 'Number ${widget.tile.value}';
+
     return Semantics(
       button: true,
       enabled: isInteractive,
-      label: widget.isFound
-          ? 'Number ${widget.value}, found'
-          : 'Number ${widget.value}',
+      label: widget.isFound ? '$baseLabel, found' : baseLabel,
       child: AnimatedScale(
         scale: _pressed && isInteractive && !reduceMotion ? 0.94 : 1.0,
         duration: reduceMotion
@@ -239,7 +257,7 @@ class _BoardCellState extends State<_BoardCell> {
                   child: Padding(
                     padding: const EdgeInsets.all(4),
                     child: Text(
-                      '${widget.value}',
+                      '${widget.tile.value}',
                       style: TextStyle(
                         fontSize: _fontSizeForSide(widget.boardSide),
                         height: 1.05,

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -9,20 +10,27 @@ import '../../../core/utils/duration_formatter.dart';
 import '../../../core/utils/web_modal_backdrop.dart';
 import '../../stats/domain/best_times_repository.dart';
 import '../domain/board.dart';
+import '../domain/game_mode.dart';
+import '../domain/game_mode_repository.dart';
+import 'game_mode_presentation.dart';
 import 'play_screen.dart';
 import 'widgets/wayfinding_grid_pictogram.dart';
 
 /// Landing screen designed in the Terminal Wayfinding signage grammar:
 /// high-contrast black header band, yellow work field, square pictogram tiles,
-/// and instant board-size selection with personal best visibility.
+/// and instant mode & board-size selection with personal best visibility.
 class HomeScreen extends StatefulWidget {
   final BestTimesRepository bestTimesRepository;
+  final GameModeRepository? gameModeRepository;
   final GameFeedbackController? feedbackController;
+  final Random? modeSlotRandom;
 
   const HomeScreen({
     super.key,
     required this.bestTimesRepository,
+    this.gameModeRepository,
     this.feedbackController,
+    this.modeSlotRandom,
   });
 
   @override
@@ -30,32 +38,64 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  GameMode _selectedMode = GameMode.schulte;
   int _selectedSide = Board.defaultSide;
-  Map<int, Duration?> _bestTimes = const {};
+  late Map<GameMode, int> _modeSlots;
+  Map<(GameMode, int), Duration?> _bestTimes = const {};
   int _loadGeneration = 0;
   bool _isNavigating = false;
+  bool _userChangedMode = false;
 
   @override
   void initState() {
     super.initState();
+    _modeSlots = GameMode.assignRandomSlots(
+      boardSide: _selectedSide,
+      random: widget.modeSlotRandom,
+    );
+    unawaited(_loadSelectedMode());
     unawaited(_loadAllBestTimes());
+  }
+
+  Future<void> _loadSelectedMode() async {
+    final repository = widget.gameModeRepository;
+    if (repository == null) return;
+    try {
+      final mode = await repository.loadSelectedMode();
+      if (!mounted || _userChangedMode) return;
+      if (mode != _selectedMode) {
+        setState(() {
+          _selectedMode = mode;
+        });
+      }
+    } on Object {
+      // Fall back safely to GameMode.schulte when storage is unavailable.
+    }
   }
 
   Future<void> _loadAllBestTimes() async {
     final generation = ++_loadGeneration;
+    final pairs = [
+      for (final mode in GameMode.values)
+        for (final side in Board.standardSides) (mode, side),
+    ];
     final entries = await Future.wait(
-      Board.standardSides.map((side) async {
+      pairs.map((pair) async {
+        final (mode, side) = pair;
         try {
-          final best = await widget.bestTimesRepository.getBestTime(side);
-          return MapEntry<int, Duration?>(side, best);
+          final best = await widget.bestTimesRepository.getBestTime(
+            side,
+            mode: mode,
+          );
+          return MapEntry<(GameMode, int), Duration?>(pair, best);
         } on Object {
-          return MapEntry<int, Duration?>(side, null);
+          return MapEntry<(GameMode, int), Duration?>(pair, null);
         }
       }),
     );
     if (!mounted || generation != _loadGeneration) return;
     setState(() {
-      _bestTimes = Map<int, Duration?>.fromEntries(entries);
+      _bestTimes = Map<(GameMode, int), Duration?>.fromEntries(entries);
     });
   }
 
@@ -68,6 +108,7 @@ class _HomeScreenState extends State<HomeScreen> {
         MaterialPageRoute<void>(
           builder: (_) => PlayScreen(
             boardSide: _selectedSide,
+            mode: _selectedMode,
             bestTimesRepository: widget.bestTimesRepository,
             feedbackController: widget.feedbackController,
           ),
@@ -80,11 +121,28 @@ class _HomeScreenState extends State<HomeScreen> {
     await _loadAllBestTimes();
   }
 
+  void _selectMode(GameMode mode) {
+    if (mode == _selectedMode) return;
+    _userChangedMode = true;
+    widget.feedbackController?.onSizeSelected();
+    setState(() {
+      _selectedMode = mode;
+    });
+    final repository = widget.gameModeRepository;
+    if (repository != null) {
+      unawaited(repository.saveSelectedMode(mode).catchError((Object _) {}));
+    }
+  }
+
   void _selectSide(int side) {
     if (side == _selectedSide) return;
     widget.feedbackController?.onSizeSelected();
     setState(() {
       _selectedSide = side;
+      _modeSlots = GameMode.assignRandomSlots(
+        boardSide: side,
+        random: widget.modeSlotRandom,
+      );
     });
   }
 
@@ -113,9 +171,15 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final palette = FocusGridPalette.of(context);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final accentAnimDuration = reduceMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 200);
     final screenHeight = MediaQuery.sizeOf(context).height;
     final headerVertPad = (screenHeight * 0.032).clamp(20.0, 30.0);
-    final bestTime = _bestTimes[_selectedSide];
+    final bestTime = _bestTimes[(_selectedMode, _selectedSide)];
+    final modeConfig = GameModePresentation.forMode(_selectedMode);
+    final accentColor = modeConfig.accentColor;
 
     return Scaffold(
       backgroundColor: palette.ground,
@@ -131,9 +195,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 constraints: const BoxConstraints(maxWidth: 480),
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                  child: DecoratedBox(
+                  child: AnimatedContainer(
+                    key: const Key('home_header_banner'),
+                    duration: accentAnimDuration,
+                    curve: Curves.easeOut,
                     decoration: BoxDecoration(
-                      color: palette.headerBg,
+                      color: accentColor,
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Padding(
@@ -144,7 +211,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          const WayfindingGridPictogram(),
+                          WayfindingGridPictogram(accentColor: accentColor),
                           const SizedBox(width: 16),
                           Expanded(
                             child: Column(
@@ -164,11 +231,11 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                                 const SizedBox(height: 5),
                                 Text(
-                                  'Schulte Table · Visual Training',
+                                  modeConfig.subtitle,
                                   style: theme.textTheme.labelSmall?.copyWith(
                                     letterSpacing: 0.4,
                                     fontWeight: FontWeight.w700,
-                                    color: palette.headerMuted,
+                                    color: modeConfig.headerMutedColor,
                                   ),
                                 ),
                               ],
@@ -204,7 +271,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               child: Padding(
                                 padding: const EdgeInsets.fromLTRB(
                                   20,
-                                  24,
+                                  22,
                                   20,
                                   12,
                                 ),
@@ -224,7 +291,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
                                               Text(
-                                                'Find numbers 1\u2060–\u2060${_selectedSide * _selectedSide}',
+                                                modeConfig.titleForSide(
+                                                  _selectedSide,
+                                                ),
                                                 style: theme
                                                     .textTheme
                                                     .headlineMedium
@@ -245,7 +314,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                               ),
                                               const SizedBox(height: 4),
                                               Text(
-                                                'Keep your eyes on the center and tap in order.',
+                                                modeConfig.descriptionForSide(
+                                                  _selectedSide,
+                                                ),
                                                 style: theme
                                                     .textTheme
                                                     .bodyMedium
@@ -254,22 +325,42 @@ class _HomeScreenState extends State<HomeScreen> {
                                                       color: palette.inkMuted,
                                                       fontWeight:
                                                           FontWeight.w500,
-                                                      height: 1.35,
+                                                      height: 1.3,
                                                     ),
                                               ),
                                             ],
                                           ),
                                         ),
-                                        const SizedBox(width: 16),
-                                        _BoardMiniPreview(
-                                          side: _selectedSide,
-                                          dimension:
-                                              (constraints.maxWidth * 0.26)
-                                                  .clamp(88.0, 112.0),
+                                        const SizedBox(width: 14),
+                                        Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            _GameModeGridSelector(
+                                              side: _selectedSide,
+                                              selectedMode: _selectedMode,
+                                              modeSlots: _modeSlots,
+                                              dimension:
+                                                  (constraints.maxWidth * 0.32)
+                                                      .clamp(116.0, 128.0),
+                                              onSelectMode: _selectMode,
+                                            ),
+                                            const SizedBox(height: 6),
+                                            Text(
+                                              'TAP COLOR',
+                                              style: theme.textTheme.labelSmall
+                                                  ?.copyWith(
+                                                    fontSize: 10,
+                                                    height: 1.1,
+                                                    letterSpacing: 1.1,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: palette.inkMuted,
+                                                  ),
+                                            ),
+                                          ],
                                         ),
                                       ],
                                     ),
-                                    const SizedBox(height: 22),
+                                    const SizedBox(height: 20),
                                     Container(height: 2, color: palette.border),
                                     const SizedBox(height: 14),
                                     Text(
@@ -296,6 +387,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                               selected:
                                                   Board.standardSides[i] ==
                                                   _selectedSide,
+                                              accentColor: accentColor,
                                               onTap: () => _selectSide(
                                                 Board.standardSides[i],
                                               ),
@@ -305,9 +397,13 @@ class _HomeScreenState extends State<HomeScreen> {
                                       ],
                                     ),
                                     const SizedBox(height: 14),
-                                    _BestTimeStrip(bestTime: bestTime),
-                                    const SizedBox(height: 20),
+                                    _BestTimeStrip(
+                                      bestTime: bestTime,
+                                      accentColor: accentColor,
+                                    ),
+                                    const SizedBox(height: 18),
                                     _WayfindingStartButton(
+                                      accentColor: accentColor,
                                       onPressed: _startGame,
                                     ),
                                   ],
@@ -354,77 +450,154 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-/// Compact square preview of the selected grid size shown beside the hero copy.
+/// Interactive N×N mini-game selector grid matching the chosen board size.
 ///
-/// Mirrors the actual gameplay board: even boards show the opaque black
-/// fixation dot at the 4-cell intersection; odd boards highlight the center
-/// tile subtly without a dot obstructing the center cell.
-class _BoardMiniPreview extends StatelessWidget {
-  final int side;
-  final double dimension;
+/// Each available game mode occupies a distinct random cell (re-rolled on launch
+/// and when board size changes, never on mode tap). Active mode fills solidly
+/// with its accent color; inactive modes show a tinted dark tile with a crisp
+/// accent border; remaining cells are non-interactive dark placeholders.
+///
+/// Tap detection uses a generous 24 dp hit radius (~48×48 dp touch target)
+/// resolved to the nearest mode cell so 5×5 and 6×6 grids stay easy to tap.
+class _GameModeGridSelector extends StatelessWidget {
+  static const double _minHitRadius = 24.0;
 
-  const _BoardMiniPreview({required this.side, required this.dimension});
+  final int side;
+  final GameMode selectedMode;
+  final Map<GameMode, int> modeSlots;
+  final double dimension;
+  final ValueChanged<GameMode> onSelectMode;
+
+  const _GameModeGridSelector({
+    required this.side,
+    required this.selectedMode,
+    required this.modeSlots,
+    required this.dimension,
+    required this.onSelectMode,
+  });
+
+  double get _gap => switch (side) {
+    <= 3 => 5.0,
+    4 => 4.0,
+    5 => 3.0,
+    _ => 2.5,
+  };
+
+  void _handleGridTap(Offset localPosition) {
+    final gap = _gap;
+    final cellSize = (dimension - gap * (side - 1)) / side;
+    final hitRadius = max(_minHitRadius, cellSize / 2);
+    final maxDistSquared = hitRadius * hitRadius;
+
+    GameMode? nearestMode;
+    var bestDistSquared = double.infinity;
+
+    for (final entry in modeSlots.entries) {
+      final slotIndex = entry.value;
+      final row = slotIndex ~/ side;
+      final col = slotIndex % side;
+      final cx = col * (cellSize + gap) + cellSize / 2;
+      final cy = row * (cellSize + gap) + cellSize / 2;
+      final dx = localPosition.dx - cx;
+      final dy = localPosition.dy - cy;
+      final distSquared = dx * dx + dy * dy;
+
+      if (distSquared <= maxDistSquared && distSquared < bestDistSquared) {
+        bestDistSquared = distSquared;
+        nearestMode = entry.key;
+      }
+    }
+
+    if (nearestMode != null) {
+      onSelectMode(nearestMode);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final palette = FocusGridPalette.of(context);
-    final gap = switch (side) {
-      <= 3 => 4.5,
-      4 => 3.5,
-      5 => 2.5,
-      _ => 2.0,
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final animDuration = reduceMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 200);
+    final gap = _gap;
+    final cornerRadius = switch (side) {
+      <= 3 => 5.5,
+      4 => 4.5,
+      5 => 3.5,
+      _ => 3.0,
     };
-    final radius = switch (side) {
-      <= 3 => 4.5,
-      4 => 3.5,
-      5 => 2.5,
-      _ => 2.0,
-    };
-    final borderWidth = side >= 5 ? 1.5 : 2.0;
+    final gameBorderWidth = side >= 6 ? 1.5 : 1.8;
+    final emptyBorderWidth = side >= 5 ? 1.2 : 1.5;
+    final radius = BorderRadius.circular(cornerRadius);
     final totalCells = side * side;
-    final centerIndex = side.isOdd ? totalCells ~/ 2 : -1;
+    final slotToMode = {
+      for (final entry in modeSlots.entries) entry.value: entry.key,
+    };
 
-    return ExcludeSemantics(
-      child: SizedBox.square(
-        dimension: dimension,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            GridView.builder(
-              physics: const NeverScrollableScrollPhysics(),
-              padding: EdgeInsets.zero,
-              itemCount: totalCells,
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: side,
-                crossAxisSpacing: gap,
-                mainAxisSpacing: gap,
-              ),
-              itemBuilder: (context, index) {
-                final isCenterOddTile = index == centerIndex;
-                return DecoratedBox(
+    return SizedBox.square(
+      dimension: dimension,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapUp: (details) => _handleGridTap(details.localPosition),
+        child: GridView.builder(
+          key: const Key('home_mode_grid'),
+          physics: const NeverScrollableScrollPhysics(),
+          padding: EdgeInsets.zero,
+          itemCount: totalCells,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: side,
+            crossAxisSpacing: gap,
+            mainAxisSpacing: gap,
+          ),
+          itemBuilder: (context, index) {
+            final mode = slotToMode[index];
+            if (mode == null) {
+              return ExcludeSemantics(
+                child: DecoratedBox(
+                  key: Key('mode_grid_empty_$index'),
                   decoration: BoxDecoration(
                     color: palette.card,
-                    borderRadius: BorderRadius.circular(radius),
+                    borderRadius: radius,
                     border: Border.all(
                       color: palette.border,
-                      width: isCenterOddTile ? borderWidth + 0.8 : borderWidth,
+                      width: emptyBorderWidth,
                     ),
                   ),
-                );
-              },
-            ),
-            if (side.isEven)
-              Center(
-                child: Container(
-                  width: 4.5,
-                  height: 4.5,
-                  decoration: BoxDecoration(
-                    color: palette.ink,
-                    shape: BoxShape.circle,
+                ),
+              );
+            }
+
+            final presentation = GameModePresentation.forMode(mode);
+            final isSelected = mode == selectedMode;
+            final fillColor = isSelected
+                ? presentation.accentColor
+                : Color.alphaBlend(
+                    presentation.accentColor.withValues(alpha: 0.18),
+                    palette.card,
+                  );
+
+            return Semantics(
+              button: true,
+              selected: isSelected,
+              excludeSemantics: true,
+              label: '${mode.label} mode',
+              onTap: () => onSelectMode(mode),
+              child: AnimatedContainer(
+                key: Key('game_mode_tile_${mode.storageId}'),
+                duration: animDuration,
+                curve: Curves.easeOut,
+                decoration: BoxDecoration(
+                  color: fillColor,
+                  borderRadius: radius,
+                  border: Border.all(
+                    color: presentation.accentColor,
+                    width: gameBorderWidth,
                   ),
                 ),
               ),
-          ],
+            );
+          },
         ),
       ),
     );
@@ -434,11 +607,13 @@ class _BoardMiniPreview extends StatelessWidget {
 class _SizeCard extends StatelessWidget {
   final int side;
   final bool selected;
+  final Color accentColor;
   final VoidCallback onTap;
 
   const _SizeCard({
     required this.side,
     required this.selected,
+    required this.accentColor,
     required this.onTap,
   });
 
@@ -457,10 +632,10 @@ class _SizeCard extends StatelessWidget {
       child: AnimatedContainer(
         duration: reduceMotion
             ? Duration.zero
-            : const Duration(milliseconds: 140),
+            : const Duration(milliseconds: 200),
         curve: Curves.easeOut,
         decoration: BoxDecoration(
-          color: selected ? palette.badgeBg : palette.card,
+          color: selected ? accentColor : palette.card,
           borderRadius: borderRadius,
           border: Border.all(color: palette.border, width: 2),
         ),
@@ -496,13 +671,15 @@ class _SizeCard extends StatelessWidget {
 
 class _BestTimeStrip extends StatelessWidget {
   final Duration? bestTime;
+  final Color accentColor;
 
-  const _BestTimeStrip({required this.bestTime});
+  const _BestTimeStrip({required this.bestTime, required this.accentColor});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final palette = FocusGridPalette.of(context);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final hasRecord = bestTime != null;
     final label = hasRecord
         ? 'Best time: ${formatElapsed(bestTime!)}'
@@ -520,12 +697,20 @@ class _BestTimeStrip extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Container(
+            AnimatedContainer(
+              key: const Key('best_time_trophy_box'),
+              duration: reduceMotion
+                  ? Duration.zero
+                  : const Duration(milliseconds: 200),
+              curve: Curves.easeOut,
               width: 30,
               height: 30,
               decoration: BoxDecoration(
-                color: palette.badgeBg,
+                color: hasRecord ? accentColor : palette.ground,
                 borderRadius: BorderRadius.circular(4),
+                border: hasRecord
+                    ? null
+                    : Border.all(color: palette.border, width: 1.5),
               ),
               alignment: Alignment.center,
               child: Icon(
@@ -533,7 +718,7 @@ class _BestTimeStrip extends StatelessWidget {
                     ? Icons.emoji_events_rounded
                     : Icons.emoji_events_outlined,
                 size: 18,
-                color: palette.badgeInk,
+                color: hasRecord ? palette.badgeInk : palette.inkMuted,
               ),
             ),
             const SizedBox(width: 12),
@@ -557,50 +742,66 @@ class _BestTimeStrip extends StatelessWidget {
 
 /// Full-width primary Play CTA with a centered play icon and bold label.
 class _WayfindingStartButton extends StatelessWidget {
+  final Color accentColor;
   final VoidCallback onPressed;
 
-  const _WayfindingStartButton({required this.onPressed});
+  const _WayfindingStartButton({
+    required this.accentColor,
+    required this.onPressed,
+  });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final palette = FocusGridPalette.of(context);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final borderRadius = BorderRadius.circular(8);
 
     return Semantics(
       button: true,
       excludeSemantics: true,
       label: 'Play',
-      child: Material(
-        color: palette.accent,
-        borderRadius: borderRadius,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onPressed,
+      child: AnimatedContainer(
+        key: const Key('home_play_button'),
+        duration: reduceMotion
+            ? Duration.zero
+            : const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+        decoration: BoxDecoration(
+          color: accentColor,
           borderRadius: borderRadius,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-            child: Center(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.play_arrow_rounded,
-                    size: 28,
-                    color: palette.onAccent,
-                  ),
-                  const SizedBox(width: 9),
-                  Text(
-                    'Play',
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontSize: 23,
-                      height: 1.05,
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: borderRadius,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onPressed,
+            borderRadius: borderRadius,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+              child: Center(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.play_arrow_rounded,
+                      size: 28,
                       color: palette.onAccent,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.2,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 9),
+                    Text(
+                      'Play',
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontSize: 23,
+                        height: 1.05,
+                        color: palette.onAccent,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.2,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

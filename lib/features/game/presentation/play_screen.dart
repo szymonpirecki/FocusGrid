@@ -12,9 +12,12 @@ import '../../../core/utils/web_modal_backdrop.dart';
 import '../../stats/domain/best_times_repository.dart';
 import '../../stats/domain/record_outcome.dart';
 import '../domain/board.dart';
+import '../domain/game_mode.dart';
 import '../domain/game_result.dart';
 import '../domain/game_session.dart';
+import '../domain/grid_tile_item.dart';
 import '../domain/tap_result.dart';
+import 'game_mode_presentation.dart';
 import 'widgets/board_grid.dart';
 import 'widgets/wayfinding_grid_pictogram.dart';
 
@@ -29,6 +32,7 @@ class PlayScreen extends StatefulWidget {
   static const Duration lockoutHapticInterval = Duration(milliseconds: 90);
 
   final int boardSide;
+  final GameMode mode;
   final Board? initialBoard;
   final ElapsedClock? elapsedClock;
   final Clock wallClock;
@@ -38,6 +42,7 @@ class PlayScreen extends StatefulWidget {
   const PlayScreen({
     super.key,
     required this.boardSide,
+    this.mode = GameMode.schulte,
     this.initialBoard,
     this.elapsedClock,
     this.wallClock = DateTime.now,
@@ -53,6 +58,7 @@ class _PlayScreenState extends State<PlayScreen> {
   final FocusNode _keyboardFocusNode = FocusNode();
 
   late int _currentBoardSide;
+  late GameMode _currentMode;
   Board? _pendingInitialBoard;
   GameSession? _session;
   Timer? _readyBufferTimer;
@@ -64,12 +70,13 @@ class _PlayScreenState extends State<PlayScreen> {
   int _sessionGeneration = 0;
   int _bestTimeLoadGeneration = 0;
   Duration? _bestTime;
-  int? _wrongNumber;
+  int? _wrongStepIndex;
 
   @override
   void initState() {
     super.initState();
     _currentBoardSide = widget.initialBoard?.side ?? widget.boardSide;
+    _currentMode = widget.initialBoard?.mode ?? widget.mode;
     _pendingInitialBoard = widget.initialBoard;
     _enterReadyState();
   }
@@ -105,7 +112,7 @@ class _PlayScreenState extends State<PlayScreen> {
     }
 
     _session = null;
-    _wrongNumber = null;
+    _wrongStepIndex = null;
     _inputGuardActive = false;
     _canStartFromReady = false;
 
@@ -126,7 +133,7 @@ class _PlayScreenState extends State<PlayScreen> {
     final generation = ++_bestTimeLoadGeneration;
     Duration? best;
     try {
-      best = await repository.getBestTime(side);
+      best = await repository.getBestTime(side, mode: _currentMode);
     } on Object {
       best = null;
     }
@@ -145,7 +152,9 @@ class _PlayScreenState extends State<PlayScreen> {
   void _tryStartFromReady() {
     if (!_isReady || !_canStartFromReady) return;
 
-    final board = _pendingInitialBoard ?? Board(side: _currentBoardSide);
+    final board =
+        _pendingInitialBoard ??
+        Board(side: _currentBoardSide, mode: _currentMode);
     _pendingInitialBoard = null;
 
     _inputGuardTimer?.cancel();
@@ -155,7 +164,7 @@ class _PlayScreenState extends State<PlayScreen> {
         elapsedClock: widget.elapsedClock,
         wallClock: widget.wallClock,
       );
-      _wrongNumber = null;
+      _wrongStepIndex = null;
       _inputGuardActive = true;
     });
 
@@ -188,11 +197,11 @@ class _PlayScreenState extends State<PlayScreen> {
     return KeyEventResult.ignored;
   }
 
-  void _handleCellTap(int value) {
+  void _handleCellTap(GridTileItem tile) {
     final session = _session;
     if (session == null || _inputGuardActive) return;
 
-    final outcome = session.tap(value);
+    final outcome = session.tapTile(tile);
 
     final feedback = widget.feedbackController;
 
@@ -204,7 +213,7 @@ class _PlayScreenState extends State<PlayScreen> {
           unawaited(HapticFeedback.lightImpact());
         }
         setState(() {
-          _wrongNumber = null;
+          _wrongStepIndex = null;
         });
       case TapResult.miss:
         if (feedback != null) {
@@ -212,7 +221,7 @@ class _PlayScreenState extends State<PlayScreen> {
         } else {
           unawaited(HapticFeedback.heavyImpact());
         }
-        _triggerLockout(session, value);
+        _triggerLockout(session, tile.stepIndex);
       case TapResult.finished:
         _lockoutTimer?.cancel();
         _lockoutHapticTimer?.cancel();
@@ -223,7 +232,7 @@ class _PlayScreenState extends State<PlayScreen> {
           unawaited(HapticFeedback.mediumImpact());
         }
         setState(() {
-          _wrongNumber = null;
+          _wrongStepIndex = null;
         });
         final result = session.result;
         if (result != null) {
@@ -234,11 +243,11 @@ class _PlayScreenState extends State<PlayScreen> {
     }
   }
 
-  void _triggerLockout(GameSession session, int value) {
+  void _triggerLockout(GameSession session, int stepIndex) {
     _lockoutTimer?.cancel();
     _lockoutHapticTimer?.cancel();
     setState(() {
-      _wrongNumber = value;
+      _wrongStepIndex = stepIndex;
     });
     widget.feedbackController?.onLockoutVibrationStart(session.lockoutDuration);
     if (!kIsWeb) {
@@ -274,7 +283,7 @@ class _PlayScreenState extends State<PlayScreen> {
       _lockoutHapticTimer?.cancel();
       widget.feedbackController?.onLockoutVibrationStop();
       setState(() {
-        _wrongNumber = null;
+        _wrongStepIndex = null;
       });
     });
   }
@@ -353,15 +362,12 @@ class _PlayScreenState extends State<PlayScreen> {
   Widget build(BuildContext context) {
     final palette = FocusGridPalette.of(context);
     final session = _session;
-    final expected = session?.expectedNumber;
+    final expectedTile = session?.expectedTile;
+    final expectedStepIndex = session?.expectedStepIndex;
     final isLocked = session?.isLocked ?? false;
     final isReady = _isReady;
     final totalCells = _currentBoardSide * _currentBoardSide;
-    final foundCount = session == null
-        ? 0
-        : session.isFinished
-        ? totalCells
-        : (session.expectedNumber! - 1).clamp(0, totalCells);
+    final foundCount = session?.foundCount ?? 0;
 
     final playArea = LayoutBuilder(
       builder: (context, constraints) {
@@ -382,8 +388,8 @@ class _PlayScreenState extends State<PlayScreen> {
                 child: BoardGrid(
                   side: _currentBoardSide,
                   board: session?.board,
-                  expectedNumber: expected,
-                  wrongNumber: _wrongNumber,
+                  expectedStepIndex: expectedStepIndex,
+                  wrongStepIndex: _wrongStepIndex,
                   isLocked: isLocked || _inputGuardActive,
                   showFixationDot: !isReady,
                   onCellTap: _handleCellTap,
@@ -484,7 +490,8 @@ class _PlayScreenState extends State<PlayScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _PlayTopBar(
-              expectedNumber: isReady ? null : expected,
+              mode: _currentMode,
+              expectedTile: isReady ? null : expectedTile,
               foundCount: foundCount,
               totalCells: totalCells,
               bestTime: _bestTime,
@@ -512,7 +519,8 @@ class _PlayScreenState extends State<PlayScreen> {
 /// board blur layer so both navigation and live HUD stay crisp and interactive
 /// during the 1-second wrong-tap lockout.
 class _PlayTopBar extends StatelessWidget {
-  final int? expectedNumber;
+  final GameMode mode;
+  final GridTileItem? expectedTile;
   final int foundCount;
   final int totalCells;
   final Duration? bestTime;
@@ -523,7 +531,8 @@ class _PlayTopBar extends StatelessWidget {
   final VoidCallback onResetTap;
 
   const _PlayTopBar({
-    required this.expectedNumber,
+    required this.mode,
+    required this.expectedTile,
     required this.foundCount,
     required this.totalCells,
     required this.bestTime,
@@ -538,6 +547,7 @@ class _PlayTopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final palette = FocusGridPalette.of(context);
+    final modeAccent = GameModePresentation.forMode(mode).accentColor;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final progress = totalCells == 0
         ? 0.0
@@ -545,13 +555,24 @@ class _PlayTopBar extends StatelessWidget {
     final formattedRecord = bestTime == null ? null : formatElapsed(bestTime!);
     final targetLabel = isReady
         ? '1'
-        : expectedNumber != null
-        ? '$expectedNumber'
+        : expectedTile != null
+        ? '${expectedTile!.value}'
         : '✓';
+    final isSecondarySwitchTarget =
+        mode == GameMode.switchGrid &&
+        !isReady &&
+        expectedTile?.series == TileSeries.secondary;
+    final badgeBackgroundColor = isSecondarySwitchTarget
+        ? palette.ink
+        : modeAccent;
     final targetSemantics = isReady
-        ? 'Next number: 1'
-        : expectedNumber != null
-        ? 'Next number: $expectedNumber'
+        ? (mode == GameMode.switchGrid
+              ? 'Next number: blue 1'
+              : 'Next number: 1')
+        : expectedTile != null
+        ? (mode == GameMode.switchGrid
+              ? 'Next number: ${expectedTile!.series == TileSeries.primary ? 'blue' : 'white'} ${expectedTile!.value}'
+              : 'Next number: ${expectedTile!.value}')
         : 'Board complete';
     const cardRadius = BorderRadius.all(Radius.circular(20));
 
@@ -592,7 +613,10 @@ class _PlayTopBar extends StatelessWidget {
                           mainAxisAlignment: MainAxisAlignment.center,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const WayfindingGridPictogram(size: 22),
+                            WayfindingGridPictogram(
+                              size: 22,
+                              accentColor: modeAccent,
+                            ),
                             const SizedBox(width: 8),
                             Text(
                               'FocusGrid',
@@ -707,8 +731,9 @@ class _PlayTopBar extends StatelessWidget {
                                       SizedBox.square(
                                         dimension: 48,
                                         child: DecoratedBox(
+                                          key: const Key('target_number_badge'),
                                           decoration: BoxDecoration(
-                                            color: palette.badgeBg,
+                                            color: badgeBackgroundColor,
                                             borderRadius: BorderRadius.circular(
                                               12,
                                             ),
@@ -790,7 +815,7 @@ class _PlayTopBar extends StatelessWidget {
                               ],
                             ),
                           ),
-                          // Bottom edge 4px yellow progress bar (0% -> 100%).
+                          // Bottom edge 4px accent progress bar (0% -> 100%).
                           SizedBox(
                             key: const Key('hud_progress_bar'),
                             height: 4,
@@ -806,7 +831,7 @@ class _PlayTopBar extends StatelessWidget {
                                   curve: Curves.easeOut,
                                   widthFactor: progress,
                                   heightFactor: 1.0,
-                                  child: ColoredBox(color: palette.badgeBg),
+                                  child: ColoredBox(color: modeAccent),
                                 ),
                               ),
                             ),
@@ -835,6 +860,7 @@ class _GameResultDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final palette = FocusGridPalette.of(context);
+    final modeAccent = GameModePresentation.forMode(result.mode).accentColor;
     final otherSides = Board.standardSides
         .where((side) => side != result.boardSide)
         .take(3)
@@ -877,10 +903,12 @@ class _GameResultDialog extends StatelessWidget {
                 elapsed: normalizedResult,
                 avgPace: avgPace,
                 outcome: recordOutcome,
+                accentColor: modeAccent,
               ),
               const SizedBox(height: 20),
               _PlayAgainButton(
                 boardSide: result.boardSide,
+                accentColor: modeAccent,
                 onPressed: () => Navigator.of(context).pop(result.boardSide),
               ),
               const SizedBox(height: 12),
@@ -926,9 +954,14 @@ class _GameResultDialog extends StatelessWidget {
 /// Primary restart CTA on the result modal.
 class _PlayAgainButton extends StatelessWidget {
   final int boardSide;
+  final Color accentColor;
   final VoidCallback onPressed;
 
-  const _PlayAgainButton({required this.boardSide, required this.onPressed});
+  const _PlayAgainButton({
+    required this.boardSide,
+    required this.accentColor,
+    required this.onPressed,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -941,7 +974,7 @@ class _PlayAgainButton extends StatelessWidget {
       excludeSemantics: true,
       label: 'Play again ($boardSide×$boardSide)',
       child: Material(
-        color: palette.accent,
+        color: accentColor,
         borderRadius: borderRadius,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -972,11 +1005,13 @@ class _ResultStatsSection extends StatelessWidget {
   final Duration elapsed;
   final String avgPace;
   final RecordOutcome? outcome;
+  final Color accentColor;
 
   const _ResultStatsSection({
     required this.elapsed,
     required this.avgPace,
     required this.outcome,
+    required this.accentColor,
   });
 
   @override
@@ -1020,7 +1055,7 @@ class _ResultStatsSection extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
               decoration: BoxDecoration(
-                color: palette.badgeBg,
+                color: accentColor,
                 borderRadius: BorderRadius.circular(6),
               ),
               child: Text(

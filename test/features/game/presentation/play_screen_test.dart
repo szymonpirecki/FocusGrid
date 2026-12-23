@@ -2,8 +2,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:focus_grid/core/feedback/game_feedback_controller.dart';
 import 'package:focus_grid/core/feedback/sound_effect.dart';
+import 'package:focus_grid/core/theme/app_theme.dart';
 import 'package:focus_grid/features/game/domain/board.dart';
+import 'package:focus_grid/features/game/domain/game_mode.dart';
 import 'package:focus_grid/features/game/domain/game_result.dart';
+import 'package:focus_grid/features/game/domain/grid_tile_item.dart';
+import 'package:focus_grid/features/game/presentation/game_mode_presentation.dart';
 import 'package:focus_grid/features/game/presentation/play_screen.dart';
 import 'package:focus_grid/features/game/presentation/widgets/board_grid.dart';
 import 'package:focus_grid/features/stats/domain/best_times_repository.dart';
@@ -14,8 +18,10 @@ import '../../stats/in_memory_best_times_repository.dart';
 
 final class _ThrowingBestTimesRepository implements BestTimesRepository {
   @override
-  Future<Duration?> getBestTime(int boardSide) =>
-      Future.error(StateError('storage unavailable'));
+  Future<Duration?> getBestTime(
+    int boardSide, {
+    GameMode mode = GameMode.schulte,
+  }) => Future.error(StateError('storage unavailable'));
 
   @override
   Future<RecordOutcome> recordResult(GameResult result) =>
@@ -692,6 +698,148 @@ void main() {
       final stopsBeforeDispose = spyHaptics.sustainedStopped;
       await tester.pumpWidget(const MaterialApp(home: SizedBox.shrink()));
       expect(spyHaptics.sustainedStopped, greaterThan(stopsBeforeDispose));
+    },
+  );
+
+  testWidgets(
+    'completes full 3x3 Switch round with alternating HUD badge colors, series validation, and separate record',
+    (tester) async {
+      var elapsed = Duration.zero;
+      final spySound = _SpySoundPlayer();
+      final feedback = GameFeedbackController(soundPlayer: spySound);
+      addTearDown(feedback.dispose);
+
+      // Existing Schulte record must NOT affect Switch mode.
+      final repo = InMemoryBestTimesRepository({3: const Duration(seconds: 3)});
+      final sequence = Board.generateSequence(
+        side: 3,
+        mode: GameMode.switchGrid,
+      );
+      final board = Board.fromTiles(
+        side: 3,
+        mode: GameMode.switchGrid,
+        tiles: sequence.reversed.toList(),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.dark(),
+          home: PlayScreen(
+            boardSide: 3,
+            mode: GameMode.switchGrid,
+            initialBoard: board,
+            elapsedClock: () => elapsed,
+            bestTimesRepository: repo,
+            feedbackController: feedback,
+          ),
+        ),
+      );
+      await tester.pump();
+
+      // Switch has no record yet even though Schulte 3x3 has a 3s record.
+      expect(find.text('BEST'), findsNothing);
+
+      Color badgeColor() {
+        final box = tester.widget<DecoratedBox>(
+          find.byKey(const Key('target_number_badge')),
+        );
+        return (box.decoration as BoxDecoration).color!;
+      }
+
+      String targetText() => tester
+          .widget<Text>(find.byKey(const Key('target_number_value')))
+          .data!;
+
+      ImageFiltered findBoardBlur() =>
+          tester.widget<ImageFiltered>(find.byType(ImageFiltered));
+
+      final switchAccent = GameModePresentation.switchGrid.accentColor;
+
+      // Ready state shows blue accent badge with 1.
+      expect(targetText(), '1');
+      expect(badgeColor(), switchAccent);
+
+      await _startFromReady(tester);
+
+      // Verify tile text colors: blue (#60A3FB) for primary, white (#FFFFFF) for secondary.
+      final primaryOneText = tester.widget<Text>(
+        find.descendant(
+          of: find.byKey(const Key('board_cell_0')),
+          matching: find.byType(Text),
+        ),
+      );
+      final whiteFourText = tester.widget<Text>(
+        find.descendant(
+          of: find.byKey(const Key('board_cell_1')),
+          matching: find.byType(Text),
+        ),
+      );
+      expect(primaryOneText.style?.color, switchAccent);
+      expect(whiteFourText.style?.color, FocusGridPalette.dark.ink);
+
+      // Step 0: 1(primary) -> next becomes 4(white) with white badge.
+      await tester.tap(find.byKey(const Key('board_cell_0')));
+      await tester.pump();
+      expect(targetText(), '4');
+      expect(badgeColor(), FocusGridPalette.dark.ink);
+
+      // Step 1: 4(white) -> next becomes 2(primary) with blue badge.
+      await tester.tap(find.byKey(const Key('board_cell_1')));
+      await tester.pump();
+      expect(targetText(), '2');
+      expect(badgeColor(), switchAccent);
+
+      // Tapping white 2 (stepIndex 5) when target is primary 2 (stepIndex 2) -> miss!
+      expect(sequence[5].value, 2);
+      expect(sequence[5].series, TileSeries.secondary);
+      await tester.tap(find.byKey(const Key('board_cell_5')));
+      await tester.pump();
+      expect(findBoardBlur().enabled, isTrue);
+
+      elapsed += const Duration(seconds: 1);
+      await tester.pump(const Duration(seconds: 1));
+      expect(findBoardBlur().enabled, isFalse);
+
+      // Finish remaining steps: 2(P), 3(W), 3(P), 2(W), 4(P), 1(W), 5(P).
+      elapsed += const Duration(seconds: 8);
+      for (var step = 2; step < sequence.length; step++) {
+        final expectedTile = sequence[step];
+        expect(targetText(), '${expectedTile.value}');
+        expect(
+          badgeColor(),
+          expectedTile.series == TileSeries.primary
+              ? switchAccent
+              : FocusGridPalette.dark.ink,
+        );
+        await tester.tap(find.byKey(Key('board_cell_$step')));
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+
+      // Result dialog shows 00:09:00, NEW BEST!, 1.00 s/click.
+      expect(find.byType(Dialog), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(Dialog),
+          matching: find.text('00:09:00'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('NEW BEST!'), findsOneWidget);
+      expect(find.text('1.00 s/click'), findsOneWidget);
+
+      // Verify Switch record stored separately from Schulte 3x3 record.
+      expect(
+        await repo.getBestTime(3, mode: GameMode.switchGrid),
+        const Duration(seconds: 9),
+      );
+      expect(
+        await repo.getBestTime(3, mode: GameMode.schulte),
+        const Duration(seconds: 3),
+      );
+
+      // Sound cues: 9 hits + 1 newBest, silence on the earlier miss.
+      expect(spySound.played, [...List.filled(9, 'tap'), 'newBest']);
     },
   );
 }

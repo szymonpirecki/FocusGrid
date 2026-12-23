@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -6,6 +7,8 @@ import 'core/feedback/feedback_settings_repository.dart';
 import 'core/feedback/game_feedback_controller.dart';
 import 'core/feedback/sound_player_factory.dart';
 import 'core/theme/app_theme.dart';
+import 'features/game/data/shared_prefs_game_mode_repository.dart';
+import 'features/game/domain/game_mode_repository.dart';
 import 'features/game/presentation/home_screen.dart';
 import 'features/stats/data/shared_prefs_best_times_repository.dart';
 import 'features/stats/domain/best_times_repository.dart';
@@ -16,12 +19,16 @@ void main() {
 
 class FocusGridApp extends StatefulWidget {
   final BestTimesRepository? bestTimesRepository;
+  final GameModeRepository? gameModeRepository;
   final GameFeedbackController? feedbackController;
+  final Random? modeSlotRandom;
 
   const FocusGridApp({
     super.key,
     this.bestTimesRepository,
+    this.gameModeRepository,
     this.feedbackController,
+    this.modeSlotRandom,
   });
 
   @override
@@ -30,11 +37,16 @@ class FocusGridApp extends StatefulWidget {
 
 class _FocusGridAppState extends State<FocusGridApp> {
   BestTimesRepository? _ownedBestTimesRepository;
+  GameModeRepository? _ownedGameModeRepository;
   GameFeedbackController? _ownedFeedbackController;
 
   BestTimesRepository get _bestTimesRepository =>
       widget.bestTimesRepository ??
       (_ownedBestTimesRepository ??= SharedPrefsBestTimesRepository());
+
+  GameModeRepository get _gameModeRepository =>
+      widget.gameModeRepository ??
+      (_ownedGameModeRepository ??= SharedPrefsGameModeRepository());
 
   GameFeedbackController get _feedbackController =>
       widget.feedbackController ?? _ownedFeedbackController!;
@@ -85,7 +97,9 @@ class _FocusGridAppState extends State<FocusGridApp> {
       themeMode: ThemeMode.dark,
       home: HomeScreen(
         bestTimesRepository: _bestTimesRepository,
+        gameModeRepository: _gameModeRepository,
         feedbackController: _feedbackController,
+        modeSlotRandom: widget.modeSlotRandom,
       ),
     );
   }

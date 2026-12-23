@@ -1,8 +1,14 @@
+import 'dart:async';
+import 'dart:math';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:focus_grid/core/feedback/game_feedback_controller.dart';
 import 'package:focus_grid/core/feedback/sound_effect.dart';
 import 'package:focus_grid/core/theme/app_theme.dart';
+import 'package:focus_grid/features/game/domain/game_mode.dart';
+import 'package:focus_grid/features/game/domain/game_mode_repository.dart';
 import 'package:focus_grid/features/game/domain/game_result.dart';
+import 'package:focus_grid/features/game/presentation/game_mode_presentation.dart';
 import 'package:focus_grid/features/game/presentation/play_screen.dart';
 import 'package:focus_grid/features/stats/domain/best_times_repository.dart';
 import 'package:focus_grid/features/stats/domain/record_outcome.dart';
@@ -13,12 +19,41 @@ import 'features/stats/in_memory_best_times_repository.dart';
 
 final class _FailingBestTimesRepository implements BestTimesRepository {
   @override
-  Future<Duration?> getBestTime(int boardSide) =>
-      Future.error(StateError('storage error'));
+  Future<Duration?> getBestTime(
+    int boardSide, {
+    GameMode mode = GameMode.schulte,
+  }) => Future.error(StateError('storage error'));
 
   @override
   Future<RecordOutcome> recordResult(GameResult result) =>
       Future.error(StateError('storage error'));
+}
+
+final class _InMemoryGameModeRepository implements GameModeRepository {
+  GameMode _selectedMode;
+
+  _InMemoryGameModeRepository([this._selectedMode = GameMode.schulte]);
+
+  @override
+  Future<GameMode> loadSelectedMode() async => _selectedMode;
+
+  @override
+  Future<void> saveSelectedMode(GameMode mode) async {
+    _selectedMode = mode;
+  }
+}
+
+final class _DelayedGameModeRepository implements GameModeRepository {
+  final Completer<GameMode> loadCompleter = Completer<GameMode>();
+  GameMode? lastSaved;
+
+  @override
+  Future<GameMode> loadSelectedMode() => loadCompleter.future;
+
+  @override
+  Future<void> saveSelectedMode(GameMode mode) async {
+    lastSaved = mode;
+  }
 }
 
 void main() {
@@ -38,11 +73,26 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('FocusGrid'), findsOneWidget);
+      expect(find.text('TAP COLOR'), findsOneWidget);
       expect(find.text('Best time: No record yet'), findsOneWidget);
+      final emptyTrophyBox = tester.widget<AnimatedContainer>(
+        find.byKey(const Key('best_time_trophy_box')),
+      );
+      expect(
+        (emptyTrophyBox.decoration! as BoxDecoration).color,
+        FocusGridPalette.dark.ground,
+      );
 
       await tester.tap(find.text('3×3'));
       await tester.pumpAndSettle();
       expect(find.text('Best time: 00:08:20'), findsOneWidget);
+      final filledTrophyBox = tester.widget<AnimatedContainer>(
+        find.byKey(const Key('best_time_trophy_box')),
+      );
+      expect(
+        (filledTrophyBox.decoration! as BoxDecoration).color,
+        GameModePresentation.schulte.accentColor,
+      );
 
       await tester.ensureVisible(find.text('Play'));
       await tester.tap(find.text('Play'));
@@ -90,19 +140,30 @@ void main() {
     final feedback = GameFeedbackController();
     addTearDown(feedback.dispose);
     await tester.pumpWidget(
-      FocusGridApp(bestTimesRepository: repo, feedbackController: feedback),
+      FocusGridApp(
+        bestTimesRepository: repo,
+        feedbackController: feedback,
+        modeSlotRandom: Random(7),
+      ),
     );
     await tester.pumpAndSettle();
 
-    for (final label in ['3×3', '4×4', '5×5', '6×6']) {
-      await tester.tap(find.text(label));
+    for (final tileKey in [
+      const Key('game_mode_tile_schulte'),
+      const Key('game_mode_tile_switch_grid'),
+    ]) {
+      await tester.tap(find.byKey(tileKey));
       await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-    }
+      for (final label in ['3×3', '4×4', '5×5', '6×6']) {
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      }
 
-    // Primary CTA stays fully visible above the bottom edge of a 667px screen.
-    final ctaBottom = tester.getBottomLeft(find.text('Play')).dy;
-    expect(ctaBottom, lessThan(667));
+      // Primary CTA stays fully visible above the bottom edge of a 667px screen.
+      final ctaBottom = tester.getBottomLeft(find.text('Play')).dy;
+      expect(ctaBottom, lessThan(667));
+    }
   });
 
   testWidgets('HomeScreen degrades gracefully when storage throws', (
@@ -263,4 +324,245 @@ void main() {
       );
     }
   });
+
+  testWidgets(
+    'HomeScreen resizes NxN mode grid with board size, switches game via tile tap without reshuffling, and persists mode',
+    (tester) async {
+      final repo = InMemoryBestTimesRepository(
+        {3: const Duration(seconds: 7, milliseconds: 500)},
+        {
+          (GameMode.switchGrid, 3): const Duration(
+            seconds: 11,
+            milliseconds: 200,
+          ),
+        },
+      );
+      final modeRepo = _InMemoryGameModeRepository();
+      final feedback = GameFeedbackController();
+      addTearDown(feedback.dispose);
+
+      await tester.pumpWidget(
+        FocusGridApp(
+          bestTimesRepository: repo,
+          gameModeRepository: modeRepo,
+          feedbackController: feedback,
+          modeSlotRandom: Random(42),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      Color bannerColor() {
+        final box = tester.widget<AnimatedContainer>(
+          find.byKey(const Key('home_header_banner')),
+        );
+        return (box.decoration! as BoxDecoration).color!;
+      }
+
+      int modeGridCellCount() {
+        final grid = tester.widget<GridView>(
+          find.byKey(const Key('home_mode_grid')),
+        );
+        return (grid.childrenDelegate as SliverChildBuilderDelegate)
+            .childCount!;
+      }
+
+      // Default 5x5 grid has 25 cells.
+      expect(modeGridCellCount(), 25);
+
+      // Switching board size resizes the mini mode grid accordingly.
+      await tester.tap(find.text('6×6'));
+      await tester.pumpAndSettle();
+      expect(modeGridCellCount(), 36);
+
+      await tester.tap(find.text('3×3'));
+      await tester.pumpAndSettle();
+      expect(modeGridCellCount(), 9);
+
+      expect(bannerColor(), GameModePresentation.schulte.accentColor);
+      expect(find.text('Schulte Table · Visual Training'), findsOneWidget);
+      expect(find.text('Find 1\u2060–\u20609'), findsOneWidget);
+      expect(
+        find.text(
+          'Tap 1\u2060–\u20609 in order. Trains reading speed and focus.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Best time: 00:07:50'), findsOneWidget);
+
+      // Tap Switch tile -> position must stay fixed (no reshuffle on mode tap).
+      final switchTileFinder = find.byKey(
+        const Key('game_mode_tile_switch_grid'),
+      );
+      final switchCenterBefore = tester.getCenter(switchTileFinder);
+
+      await tester.tap(switchTileFinder);
+      await tester.pumpAndSettle();
+
+      expect(tester.getCenter(switchTileFinder), switchCenterBefore);
+      expect(await modeRepo.loadSelectedMode(), GameMode.switchGrid);
+      expect(bannerColor(), GameModePresentation.switchGrid.accentColor);
+
+      // Logo pictogram updates its 8 colored squares while keeping top-right white.
+      for (var i = 0; i < 9; i++) {
+        final box = tester.widget<DecoratedBox>(
+          find.byKey(Key('pictogram_cell_$i')),
+        );
+        final decoration = box.decoration as BoxDecoration;
+        expect(
+          decoration.color,
+          i == 2
+              ? const Color(0xFFFFFFFF)
+              : GameModePresentation.switchGrid.accentColor,
+        );
+      }
+
+      expect(find.text('Switch · Cognitive Flexibility'), findsOneWidget);
+      expect(find.text('Min Up · Max Down'), findsOneWidget);
+      expect(
+        find.text(
+          'Switch blue 1\u2060–\u20605↑ and white 4\u2060–\u20601↓. '
+          'Trains task switching.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Best time: 00:11:20'), findsOneWidget);
+
+      // Dynamic Switch description updates with board size (5x5 -> 1–13 / 12–1).
+      await tester.tap(find.text('5×5'));
+      await tester.pumpAndSettle();
+      expect(modeGridCellCount(), 25);
+      expect(find.text('Min Up · Max Down'), findsOneWidget);
+      expect(
+        find.text(
+          'Switch blue 1\u2060–\u206013↑ and white 12\u2060–\u20601↓. '
+          'Trains task switching.',
+        ),
+        findsOneWidget,
+      );
+
+      // Switch back to 3x3 and launch PlayScreen.
+      await tester.tap(find.text('3×3'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Play'));
+      await tester.tap(find.text('Play'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PlayScreen), findsOneWidget);
+      expect(
+        tester.widget<PlayScreen>(find.byType(PlayScreen)).mode,
+        GameMode.switchGrid,
+      );
+      expect(
+        tester.widget<Text>(find.byKey(const Key('hud_record_text'))).data,
+        '00:11:20',
+      );
+    },
+  );
+
+  testWidgets(
+    'HomeScreen restores persisted Switch mode on launch and ignores stale async load after user tap',
+    (tester) async {
+      // 1. Persisted Switch mode is restored cleanly on startup.
+      final savedModeRepo = _InMemoryGameModeRepository(GameMode.switchGrid);
+      final feedback = GameFeedbackController();
+      addTearDown(feedback.dispose);
+
+      await tester.pumpWidget(
+        FocusGridApp(
+          bestTimesRepository: InMemoryBestTimesRepository(),
+          gameModeRepository: savedModeRepo,
+          feedbackController: feedback,
+          modeSlotRandom: Random(11),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Switch · Cognitive Flexibility'), findsOneWidget);
+      expect(find.text('Min Up · Max Down'), findsOneWidget);
+      expect(
+        find.text(
+          'Switch blue 1\u2060–\u206013↑ and white 12\u2060–\u20601↓. '
+          'Trains task switching.',
+        ),
+        findsOneWidget,
+      );
+
+      // 2. If the user selects Switch before a delayed load resolves with Schulte,
+      // the late load must NOT overwrite the user's explicit selection.
+      final delayedRepo = _DelayedGameModeRepository();
+      await tester.pumpWidget(
+        FocusGridApp(
+          key: const ValueKey('delayed_app'),
+          bestTimesRepository: InMemoryBestTimesRepository(),
+          gameModeRepository: delayedRepo,
+          feedbackController: feedback,
+          modeSlotRandom: Random(11),
+        ),
+      );
+      await tester.pump();
+
+      await tester.tap(find.byKey(const Key('game_mode_tile_switch_grid')));
+      await tester.pump();
+      expect(delayedRepo.lastSaved, GameMode.switchGrid);
+
+      delayedRepo.loadCompleter.complete(GameMode.schulte);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Switch · Cognitive Flexibility'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'HomeScreen 6x6 mode grid accepts near-tile taps within 24dp radius and ignores distant empty taps',
+    (tester) async {
+      final modeRepo = _InMemoryGameModeRepository();
+      final feedback = GameFeedbackController();
+      addTearDown(feedback.dispose);
+
+      await tester.pumpWidget(
+        FocusGridApp(
+          bestTimesRepository: InMemoryBestTimesRepository(),
+          gameModeRepository: modeRepo,
+          feedbackController: feedback,
+          modeSlotRandom: Random(42),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('6×6'));
+      await tester.pumpAndSettle();
+
+      final gridRect = tester.getRect(find.byKey(const Key('home_mode_grid')));
+      final schulteCenter = tester.getCenter(
+        find.byKey(const Key('game_mode_tile_schulte')),
+      );
+      final switchCenter = tester.getCenter(
+        find.byKey(const Key('game_mode_tile_switch_grid')),
+      );
+
+      // Pick a grid corner that is well beyond 24dp from both game tiles.
+      final corners = [
+        gridRect.topLeft + const Offset(4, 4),
+        gridRect.topRight + const Offset(-4, 4),
+        gridRect.bottomLeft + const Offset(4, -4),
+        gridRect.bottomRight + const Offset(-4, -4),
+      ];
+      final distantCorner = corners.firstWhere(
+        (point) =>
+            (point - schulteCenter).distance > 30 &&
+            (point - switchCenter).distance > 30,
+      );
+
+      await tester.tapAt(distantCorner);
+      await tester.pumpAndSettle();
+      expect(await modeRepo.loadSelectedMode(), GameMode.schulte);
+
+      // Tap 16dp away from the Switch tile center (outside its ~18dp visual box,
+      // but inside the 24dp touch radius) -> switches cleanly to Switch.
+      final dx = switchCenter.dx + 16 < gridRect.right ? 16.0 : -16.0;
+      await tester.tapAt(switchCenter + Offset(dx, 0));
+      await tester.pumpAndSettle();
+      expect(await modeRepo.loadSelectedMode(), GameMode.switchGrid);
+    },
+  );
 }

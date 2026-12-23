@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:focus_grid/features/game/data/shared_prefs_game_mode_repository.dart';
+import 'package:focus_grid/features/game/domain/game_mode.dart';
 import 'package:focus_grid/features/game/domain/game_result.dart';
 import 'package:focus_grid/features/stats/data/shared_prefs_best_times_repository.dart';
 import 'package:focus_grid/features/stats/domain/record_outcome.dart';
@@ -143,6 +145,72 @@ void main() {
       expect(outcome.isNewRecord, isFalse);
       expect(outcome.delta, Duration.zero);
       expect(await repo.getBestTime(4), const Duration(milliseconds: 9500));
+    });
+
+    test(
+      'keeps Schulte legacy keys intact and stores Switch records separately',
+      () async {
+        SharedPreferences.setMockInitialValues({'best_time_ms_5': 14200});
+        final repo = SharedPrefsBestTimesRepository();
+        final now = DateTime.utc(2026, 12, 23, 1, 0);
+
+        // Existing Schulte record is readable under legacy key.
+        expect(
+          await repo.getBestTime(5, mode: GameMode.schulte),
+          const Duration(milliseconds: 14200),
+        );
+        // Switch record for the same board size starts empty.
+        expect(await repo.getBestTime(5, mode: GameMode.switchGrid), isNull);
+
+        // Recording a Switch result does not overwrite the Schulte record.
+        final switchOutcome = await repo.recordResult(
+          GameResult(
+            boardSide: 5,
+            mode: GameMode.switchGrid,
+            elapsed: const Duration(seconds: 19, milliseconds: 500),
+            completedAt: now,
+          ),
+        );
+        expect(switchOutcome.isFirstRecord, isTrue);
+        expect(
+          await repo.getBestTime(5, mode: GameMode.switchGrid),
+          const Duration(seconds: 19, milliseconds: 500),
+        );
+        expect(
+          await repo.getBestTime(5, mode: GameMode.schulte),
+          const Duration(milliseconds: 14200),
+        );
+
+        // Verify exact underlying SharedPreferences keys.
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getInt('best_time_ms_5'), 14200);
+        expect(prefs.getInt('best_time_ms_switch_grid_5'), 19500);
+      },
+    );
+  });
+
+  group('SharedPrefsGameModeRepository', () {
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+    });
+
+    test('defaults to schulte when unset or invalid', () async {
+      final repo = SharedPrefsGameModeRepository();
+      expect(await repo.loadSelectedMode(), GameMode.schulte);
+
+      SharedPreferences.setMockInitialValues({
+        SharedPrefsGameModeRepository.storageKey: 'unknown_mode',
+      });
+      expect(await repo.loadSelectedMode(), GameMode.schulte);
+    });
+
+    test('persists and restores selected mode', () async {
+      final repo = SharedPrefsGameModeRepository();
+      await repo.saveSelectedMode(GameMode.switchGrid);
+      expect(await repo.loadSelectedMode(), GameMode.switchGrid);
+
+      await repo.saveSelectedMode(GameMode.schulte);
+      expect(await repo.loadSelectedMode(), GameMode.schulte);
     });
   });
 }

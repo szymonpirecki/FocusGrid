@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:focus_grid/features/game/domain/board.dart';
+import 'package:focus_grid/features/game/domain/game_mode.dart';
+import 'package:focus_grid/features/game/domain/grid_tile_item.dart';
 
 void main() {
   group('Board', () {
@@ -73,5 +75,145 @@ void main() {
         );
       },
     );
+
+    group('GameMode.switchGrid sequence', () {
+      test('matches exact 3x3 sequence', () {
+        final sequence = Board.generateSequence(
+          side: 3,
+          mode: GameMode.switchGrid,
+        );
+
+        expect(sequence.map((t) => (t.value, t.series)).toList(), const [
+          (1, TileSeries.primary),
+          (4, TileSeries.secondary),
+          (2, TileSeries.primary),
+          (3, TileSeries.secondary),
+          (3, TileSeries.primary),
+          (2, TileSeries.secondary),
+          (4, TileSeries.primary),
+          (1, TileSeries.secondary),
+          (5, TileSeries.primary),
+        ]);
+      });
+
+      for (final side in Board.standardSides) {
+        test('generates valid alternating sequence for ${side}x$side', () {
+          final total = side * side;
+          final ascCount = (total + 1) ~/ 2;
+          final descCount = total ~/ 2;
+          final sequence = Board.generateSequence(
+            side: side,
+            mode: GameMode.switchGrid,
+          );
+
+          expect(sequence.length, total);
+
+          for (var i = 0; i < total; i++) {
+            final tile = sequence[i];
+            expect(tile.stepIndex, i);
+            if (i.isEven) {
+              expect(tile.series, TileSeries.primary);
+              expect(tile.value, (i ~/ 2) + 1);
+            } else {
+              expect(tile.series, TileSeries.secondary);
+              expect(tile.value, descCount - (i ~/ 2));
+            }
+          }
+
+          final primaryValues = sequence
+              .where((t) => t.series == TileSeries.primary)
+              .map((t) => t.value)
+              .toList();
+          final secondaryValues = sequence
+              .where((t) => t.series == TileSeries.secondary)
+              .map((t) => t.value)
+              .toList();
+
+          expect(primaryValues.length, ascCount);
+          expect(primaryValues.first, 1);
+          expect(primaryValues.last, ascCount);
+
+          expect(secondaryValues.length, descCount);
+          expect(secondaryValues.first, descCount);
+          expect(secondaryValues.last, 1);
+        });
+      }
+
+      test('shuffles switchGrid board and validates fromTiles', () {
+        final board = Board(
+          side: 4,
+          mode: GameMode.switchGrid,
+          random: Random(42),
+        );
+
+        expect(board.mode, GameMode.switchGrid);
+        expect(board.tiles.length, 16);
+        expect(board.tiles.toSet(), equals(board.sequence.toSet()));
+        expect(board.tiles, isNot(equals(board.sequence)));
+
+        final reconstructed = Board.fromTiles(
+          side: 4,
+          mode: GameMode.switchGrid,
+          tiles: board.tiles,
+        );
+        expect(reconstructed.tiles, equals(board.tiles));
+
+        expect(
+          () => Board.fromTiles(
+            side: 3,
+            mode: GameMode.switchGrid,
+            tiles: board.sequence.take(9).toList(),
+          ),
+          throwsArgumentError,
+        );
+      });
+    });
+
+    group('GameMode', () {
+      for (final side in Board.standardSides) {
+        test(
+          'assignRandomSlots picks unique in-range indices for ${side}x$side',
+          () {
+            final total = side * side;
+            final slots = GameMode.assignRandomSlots(
+              boardSide: side,
+              random: Random(42),
+            );
+
+            expect(slots.keys.toSet(), GameMode.values.toSet());
+            expect(slots.values.toSet().length, GameMode.values.length);
+            for (final index in slots.values) {
+              expect(index, inInclusiveRange(0, total - 1));
+            }
+
+            // Deterministic for the same Random seed.
+            final repeated = GameMode.assignRandomSlots(
+              boardSide: side,
+              random: Random(42),
+            );
+            expect(repeated, equals(slots));
+          },
+        );
+      }
+
+      test(
+        'assignRandomSlots throws RangeError when board cannot fit modes',
+        () {
+          expect(
+            () => GameMode.assignRandomSlots(boardSide: 0),
+            throwsRangeError,
+          );
+          expect(
+            () => GameMode.assignRandomSlots(boardSide: 1),
+            throwsRangeError,
+          );
+        },
+      );
+
+      test('exposes backward-compatible bestTimeKeyPrefix values', () {
+        expect(GameMode.schulte.bestTimeKeyPrefix, isEmpty);
+        expect(GameMode.switchGrid.bestTimeKeyPrefix, 'switch_grid');
+      });
+    });
   });
 }
