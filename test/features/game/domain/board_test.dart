@@ -172,26 +172,46 @@ void main() {
     group('GameMode', () {
       for (final side in Board.standardSides) {
         test(
-          'assignRandomSlots picks unique in-range indices for ${side}x$side',
+          'assignRandomSlots picks unique non-adjacent indices (Manhattan >= 2) for ${side}x$side',
           () {
             final total = side * side;
-            final slots = GameMode.assignRandomSlots(
-              boardSide: side,
-              random: Random(42),
-            );
+            for (var seed = 0; seed < 30; seed++) {
+              final slots = GameMode.assignRandomSlots(
+                boardSide: side,
+                random: Random(seed),
+              );
 
-            expect(slots.keys.toSet(), GameMode.values.toSet());
-            expect(slots.values.toSet().length, GameMode.values.length);
-            for (final index in slots.values) {
-              expect(index, inInclusiveRange(0, total - 1));
+              expect(slots.keys.toSet(), GameMode.values.toSet());
+              expect(slots.values.toSet().length, GameMode.values.length);
+              final chosen = slots.values.toList();
+              for (final index in chosen) {
+                expect(index, inInclusiveRange(0, total - 1));
+              }
+
+              for (var i = 0; i < chosen.length; i++) {
+                for (var j = i + 1; j < chosen.length; j++) {
+                  final rA = chosen[i] ~/ side;
+                  final cA = chosen[i] % side;
+                  final rB = chosen[j] ~/ side;
+                  final cB = chosen[j] % side;
+                  expect(
+                    (rA - rB).abs() + (cA - cB).abs(),
+                    greaterThanOrEqualTo(2),
+                  );
+                }
+              }
             }
 
             // Deterministic for the same Random seed.
+            final first = GameMode.assignRandomSlots(
+              boardSide: side,
+              random: Random(42),
+            );
             final repeated = GameMode.assignRandomSlots(
               boardSide: side,
               random: Random(42),
             );
-            expect(repeated, equals(slots));
+            expect(repeated, equals(first));
           },
         );
       }

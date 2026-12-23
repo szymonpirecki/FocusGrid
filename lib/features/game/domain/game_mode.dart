@@ -38,6 +38,10 @@ enum GameMode {
 
   /// Assigns each registered [GameMode] a unique random cell index in
   /// `0 .. boardSide * boardSide - 1` for the interactive HomeScreen grid.
+  ///
+  /// Keeps game tiles non-adjacent orthogonally (Manhattan distance >= 2)
+  /// whenever possible, falling back to any unique cells if the grid is too
+  /// crowded to satisfy spacing.
   static Map<GameMode, int> assignRandomSlots({
     required int boardSide,
     Random? random,
@@ -53,8 +57,33 @@ enum GameMode {
 
     final rng = random ?? Random();
     final indices = List<int>.generate(totalCells, (index) => index);
-    indices.shuffle(rng);
 
+    for (var attempt = 0; attempt < 16; attempt++) {
+      indices.shuffle(rng);
+      final chosen = <int>[];
+
+      for (final candidate in indices) {
+        final row = candidate ~/ boardSide;
+        final col = candidate % boardSide;
+        final isSeparated = chosen.every((other) {
+          final otherRow = other ~/ boardSide;
+          final otherCol = other % boardSide;
+          return (row - otherRow).abs() + (col - otherCol).abs() >= 2;
+        });
+
+        if (isSeparated) {
+          chosen.add(candidate);
+          if (chosen.length == values.length) {
+            return Map<GameMode, int>.unmodifiable({
+              for (var i = 0; i < values.length; i++) values[i]: chosen[i],
+            });
+          }
+        }
+      }
+    }
+
+    // Fallback when too many modes exist to satisfy Manhattan distance >= 2.
+    indices.shuffle(rng);
     return Map<GameMode, int>.unmodifiable({
       for (var i = 0; i < values.length; i++) values[i]: indices[i],
     });

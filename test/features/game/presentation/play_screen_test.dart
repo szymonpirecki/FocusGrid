@@ -702,7 +702,7 @@ void main() {
   );
 
   testWidgets(
-    'completes full 3x3 Switch round with alternating HUD badge colors, series validation, and separate record',
+    'completes full 3x3 Switch round with static Min Up · Max Down HUD reminder, series validation, and separate record',
     (tester) async {
       var elapsed = Duration.zero;
       final spySound = _SpySoundPlayer();
@@ -739,27 +739,38 @@ void main() {
       // Switch has no record yet even though Schulte 3x3 has a 3s record.
       expect(find.text('BEST'), findsNothing);
 
-      Color badgeColor() {
-        final box = tester.widget<DecoratedBox>(
-          find.byKey(const Key('target_number_badge')),
-        );
-        return (box.decoration as BoxDecoration).color!;
-      }
-
-      String targetText() => tester
-          .widget<Text>(find.byKey(const Key('target_number_value')))
-          .data!;
-
       ImageFiltered findBoardBlur() =>
           tester.widget<ImageFiltered>(find.byType(ImageFiltered));
 
       final switchAccent = GameModePresentation.switchGrid.accentColor;
 
-      // Ready state shows blue accent badge with 1.
-      expect(targetText(), '1');
-      expect(badgeColor(), switchAccent);
+      // Ready state hides NEXT/target badge and shows static Min Up · Max Down reminder.
+      expect(find.text('NEXT'), findsNothing);
+      expect(find.byKey(const Key('target_number_badge')), findsNothing);
+      expect(find.byKey(const Key('target_number_value')), findsNothing);
+      expect(
+        find.text('Min Up · Max Down', findRichText: true),
+        findsOneWidget,
+      );
+      final reminderWidget = tester.widget<Text>(
+        find.byKey(const Key('switch_hud_reminder')),
+      );
+      final reminderSpans = (reminderWidget.textSpan! as TextSpan).children!
+          .cast<TextSpan>();
+      expect(reminderSpans[0].text, 'Min Up');
+      expect(reminderSpans[0].style?.color, switchAccent);
+      expect(reminderSpans[1].text, ' · Max Down');
+      expect(reminderWidget.style?.color, FocusGridPalette.dark.ink);
 
       await _startFromReady(tester);
+
+      // During gameplay HUD still hides NEXT/badge and keeps the static reminder.
+      expect(find.text('NEXT'), findsNothing);
+      expect(find.byKey(const Key('target_number_badge')), findsNothing);
+      expect(
+        find.text('Min Up · Max Down', findRichText: true),
+        findsOneWidget,
+      );
 
       // Verify tile text colors: blue (#60A3FB) for primary, white (#FFFFFF) for secondary.
       final primaryOneText = tester.widget<Text>(
@@ -777,17 +788,11 @@ void main() {
       expect(primaryOneText.style?.color, switchAccent);
       expect(whiteFourText.style?.color, FocusGridPalette.dark.ink);
 
-      // Step 0: 1(primary) -> next becomes 4(white) with white badge.
+      // Step 0: 1(primary), Step 1: 4(white).
       await tester.tap(find.byKey(const Key('board_cell_0')));
       await tester.pump();
-      expect(targetText(), '4');
-      expect(badgeColor(), FocusGridPalette.dark.ink);
-
-      // Step 1: 4(white) -> next becomes 2(primary) with blue badge.
       await tester.tap(find.byKey(const Key('board_cell_1')));
       await tester.pump();
-      expect(targetText(), '2');
-      expect(badgeColor(), switchAccent);
 
       // Tapping white 2 (stepIndex 5) when target is primary 2 (stepIndex 2) -> miss!
       expect(sequence[5].value, 2);
@@ -803,14 +808,6 @@ void main() {
       // Finish remaining steps: 2(P), 3(W), 3(P), 2(W), 4(P), 1(W), 5(P).
       elapsed += const Duration(seconds: 8);
       for (var step = 2; step < sequence.length; step++) {
-        final expectedTile = sequence[step];
-        expect(targetText(), '${expectedTile.value}');
-        expect(
-          badgeColor(),
-          expectedTile.series == TileSeries.primary
-              ? switchAccent
-              : FocusGridPalette.dark.ink,
-        );
         await tester.tap(find.byKey(Key('board_cell_$step')));
         await tester.pump();
       }
@@ -840,6 +837,46 @@ void main() {
 
       // Sound cues: 9 hits + 1 newBest, silence on the earlier miss.
       expect(spySound.played, [...List.filled(9, 'tap'), 'newBest']);
+    },
+  );
+
+  testWidgets(
+    'Switch 6x6 PlayScreen with stored BEST record fits cleanly on 375x667 without overflow',
+    (tester) async {
+      tester.view.physicalSize = const Size(375, 667);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final repo = InMemoryBestTimesRepository(null, {
+        (GameMode.switchGrid, 6): const Duration(
+          seconds: 42,
+          milliseconds: 300,
+        ),
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.dark(),
+          home: PlayScreen(
+            boardSide: 6,
+            mode: GameMode.switchGrid,
+            bestTimesRepository: repo,
+          ),
+        ),
+      );
+      await tester.pump();
+      await _startFromReady(tester);
+
+      expect(tester.takeException(), isNull);
+      expect(
+        find.text('Min Up · Max Down', findRichText: true),
+        findsOneWidget,
+      );
+      expect(find.text('BEST'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('hud_record_text'))).data,
+        '00:42:30',
+      );
     },
   );
 }

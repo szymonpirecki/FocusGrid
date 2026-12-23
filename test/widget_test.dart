@@ -74,7 +74,7 @@ void main() {
 
       expect(find.text('FocusGrid'), findsOneWidget);
       expect(find.text('TAP COLOR'), findsOneWidget);
-      expect(find.text('Best time: No record yet'), findsOneWidget);
+      expect(find.text('No record yet'), findsOneWidget);
       final emptyTrophyBox = tester.widget<AnimatedContainer>(
         find.byKey(const Key('best_time_trophy_box')),
       );
@@ -180,7 +180,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Best time: No record yet'), findsOneWidget);
+    expect(find.text('No record yet'), findsOneWidget);
   });
 
   testWidgets('HomeScreen ignores rapid double-tap on Play', (tester) async {
@@ -380,16 +380,15 @@ void main() {
 
       expect(bannerColor(), GameModePresentation.schulte.accentColor);
       expect(find.text('Schulte Table · Visual Training'), findsOneWidget);
-      expect(find.text('Find 1\u2060–\u20609'), findsOneWidget);
-      expect(
-        find.text(
-          'Tap 1\u2060–\u20609 in order. Trains reading speed and focus.',
-        ),
-        findsOneWidget,
-      );
+      expect(find.text('Min Up', findRichText: true), findsOneWidget);
+      expect(find.text('Tap 1\u2060–\u20609 in order.'), findsOneWidget);
       expect(find.text('Best time: 00:07:50'), findsOneWidget);
 
-      // Tap Switch tile -> position must stay fixed (no reshuffle on mode tap).
+      // Tap Switch tile -> position must stay fixed (no reshuffle on mode tap)
+      // and the hero title vertical position must not jump between 1-line and 2-line descriptions.
+      final schulteTitleTop = tester
+          .getTopLeft(find.byKey(const Key('home_mode_title')))
+          .dy;
       final switchTileFinder = find.byKey(
         const Key('game_mode_tile_switch_grid'),
       );
@@ -399,6 +398,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.getCenter(switchTileFinder), switchCenterBefore);
+      expect(
+        tester.getTopLeft(find.byKey(const Key('home_mode_title'))).dy,
+        schulteTitleTop,
+      );
       expect(await modeRepo.loadSelectedMode(), GameMode.switchGrid);
       expect(bannerColor(), GameModePresentation.switchGrid.accentColor);
 
@@ -417,12 +420,24 @@ void main() {
       }
 
       expect(find.text('Switch · Cognitive Flexibility'), findsOneWidget);
-      expect(find.text('Min Up · Max Down'), findsOneWidget);
       expect(
-        find.text(
-          'Switch blue 1\u2060–\u20605↑ and white 4\u2060–\u20601↓. '
-          'Trains task switching.',
-        ),
+        find.text('Min Up · Max Down', findRichText: true),
+        findsOneWidget,
+      );
+      final titleWidget = tester.widget<Text>(
+        find.byKey(const Key('home_mode_title')),
+      );
+      final titleSpan = titleWidget.textSpan! as TextSpan;
+      final children = titleSpan.children!.cast<TextSpan>();
+      expect(children[0].text, 'Min Up');
+      expect(
+        children[0].style?.color,
+        GameModePresentation.switchGrid.accentColor,
+      );
+      expect(children[1].text, ' · Max Down');
+      expect(titleWidget.style?.color, FocusGridPalette.dark.ink);
+      expect(
+        find.text('Take turns: blue 1\u2060–\u20605↑, white 4\u2060–\u20601↓.'),
         findsOneWidget,
       );
       expect(find.text('Best time: 00:11:20'), findsOneWidget);
@@ -431,11 +446,13 @@ void main() {
       await tester.tap(find.text('5×5'));
       await tester.pumpAndSettle();
       expect(modeGridCellCount(), 25);
-      expect(find.text('Min Up · Max Down'), findsOneWidget);
+      expect(
+        find.text('Min Up · Max Down', findRichText: true),
+        findsOneWidget,
+      );
       expect(
         find.text(
-          'Switch blue 1\u2060–\u206013↑ and white 12\u2060–\u20601↓. '
-          'Trains task switching.',
+          'Take turns: blue 1\u2060–\u206013↑, white 12\u2060–\u20601↓.',
         ),
         findsOneWidget,
       );
@@ -478,11 +495,25 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Switch · Cognitive Flexibility'), findsOneWidget);
-      expect(find.text('Min Up · Max Down'), findsOneWidget);
+      expect(
+        find.text('Min Up · Max Down', findRichText: true),
+        findsOneWidget,
+      );
+      final titleWidget = tester.widget<Text>(
+        find.byKey(const Key('home_mode_title')),
+      );
+      final titleSpan = titleWidget.textSpan! as TextSpan;
+      final children = titleSpan.children!.cast<TextSpan>();
+      expect(children[0].text, 'Min Up');
+      expect(
+        children[0].style?.color,
+        GameModePresentation.switchGrid.accentColor,
+      );
+      expect(children[1].text, ' · Max Down');
+      expect(titleWidget.style?.color, FocusGridPalette.dark.ink);
       expect(
         find.text(
-          'Switch blue 1\u2060–\u206013↑ and white 12\u2060–\u20601↓. '
-          'Trains task switching.',
+          'Take turns: blue 1\u2060–\u206013↑, white 12\u2060–\u20601↓.',
         ),
         findsOneWidget,
       );

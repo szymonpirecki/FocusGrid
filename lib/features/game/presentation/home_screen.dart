@@ -255,6 +255,34 @@ class _HomeScreenState extends State<HomeScreen> {
               top: false,
               child: LayoutBuilder(
                 builder: (context, constraints) {
+                  final titleFontSize = (constraints.maxWidth * 0.052).clamp(
+                    19.0,
+                    21.5,
+                  );
+                  const titleLineHeight = 1.18;
+                  final titleStyle = theme.textTheme.headlineMedium?.copyWith(
+                    fontSize: titleFontSize,
+                    height: titleLineHeight,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.4,
+                    color: palette.ink,
+                  );
+                  final titleBoxHeight =
+                      (MediaQuery.textScalerOf(context).scale(titleFontSize) *
+                              titleLineHeight)
+                          .ceilToDouble();
+                  const descriptionFontSize = 13.0;
+                  const descriptionLineHeight = 1.3;
+                  final minDescriptionHeight =
+                      (MediaQuery.textScalerOf(context)
+                                  .scale(descriptionFontSize) *
+                              descriptionLineHeight *
+                              2)
+                          .ceilToDouble();
+                  final gridDimension = (constraints.maxWidth * 0.32).clamp(
+                    116.0,
+                    128.0,
+                  );
                   return SingleChildScrollView(
                     child: ConstrainedBox(
                       constraints: BoxConstraints(
@@ -271,9 +299,9 @@ class _HomeScreenState extends State<HomeScreen> {
                               child: Padding(
                                 padding: const EdgeInsets.fromLTRB(
                                   20,
-                                  22,
+                                  18,
                                   20,
-                                  12,
+                                  8,
                                 ),
                                 child: Column(
                                   mainAxisAlignment: MainAxisAlignment.start,
@@ -290,43 +318,54 @@ class _HomeScreenState extends State<HomeScreen> {
                                                 CrossAxisAlignment.start,
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
-                                              Text(
-                                                modeConfig.titleForSide(
-                                                  _selectedSide,
-                                                ),
-                                                style: theme
-                                                    .textTheme
-                                                    .headlineMedium
-                                                    ?.copyWith(
-                                                      fontSize:
-                                                          (constraints.maxWidth *
-                                                                  0.052)
-                                                              .clamp(
-                                                                19.0,
-                                                                21.5,
-                                                              ),
-                                                      height: 1.18,
-                                                      fontWeight:
-                                                          FontWeight.w800,
-                                                      letterSpacing: -0.4,
-                                                      color: palette.ink,
+                                              SizedBox(
+                                                height: titleBoxHeight,
+                                                child: FittedBox(
+                                                  fit: BoxFit.scaleDown,
+                                                  alignment: Alignment.topLeft,
+                                                  child: Text.rich(
+                                                    modeConfig.titleSpan(
+                                                      _selectedSide,
                                                     ),
+                                                    key: const Key(
+                                                      'home_mode_title',
+                                                    ),
+                                                    maxLines: 1,
+                                                    style: titleStyle,
+                                                  ),
+                                                ),
                                               ),
                                               const SizedBox(height: 4),
-                                              Text(
-                                                modeConfig.descriptionForSide(
-                                                  _selectedSide,
+                                              ConstrainedBox(
+                                                constraints: BoxConstraints(
+                                                  minHeight:
+                                                      minDescriptionHeight,
                                                 ),
-                                                style: theme
-                                                    .textTheme
-                                                    .bodyMedium
-                                                    ?.copyWith(
-                                                      fontSize: 13.0,
-                                                      color: palette.inkMuted,
-                                                      fontWeight:
-                                                          FontWeight.w500,
-                                                      height: 1.3,
-                                                    ),
+                                                child: Align(
+                                                  alignment: Alignment.topLeft,
+                                                  child: Text(
+                                                    modeConfig
+                                                        .descriptionForSide(
+                                                          _selectedSide,
+                                                        ),
+                                                    maxLines: 2,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: theme
+                                                        .textTheme
+                                                        .bodyMedium
+                                                        ?.copyWith(
+                                                          fontSize:
+                                                              descriptionFontSize,
+                                                          color:
+                                                              palette.inkMuted,
+                                                          fontWeight:
+                                                              FontWeight.w500,
+                                                          height:
+                                                              descriptionLineHeight,
+                                                        ),
+                                                  ),
+                                                ),
                                               ),
                                             ],
                                           ),
@@ -339,23 +378,32 @@ class _HomeScreenState extends State<HomeScreen> {
                                               side: _selectedSide,
                                               selectedMode: _selectedMode,
                                               modeSlots: _modeSlots,
-                                              dimension:
-                                                  (constraints.maxWidth * 0.32)
-                                                      .clamp(116.0, 128.0),
+                                              dimension: gridDimension,
                                               onSelectMode: _selectMode,
                                             ),
                                             const SizedBox(height: 6),
-                                            Text(
-                                              'TAP COLOR',
-                                              style: theme.textTheme.labelSmall
-                                                  ?.copyWith(
-                                                    fontSize: 10,
-                                                    height: 1.1,
-                                                    letterSpacing: 1.1,
-                                                    fontWeight: FontWeight.w700,
-                                                    color: palette.inkMuted,
-                                                  ),
+                                            SizedBox(
+                                              width: gridDimension,
+                                              child: FittedBox(
+                                                fit: BoxFit.scaleDown,
+                                                child: Text(
+                                                  'TAP COLOR',
+                                                  maxLines: 1,
+                                                  style: theme
+                                                      .textTheme
+                                                      .labelSmall
+                                                      ?.copyWith(
+                                                        fontSize: 10,
+                                                        height: 1.1,
+                                                        letterSpacing: 1.1,
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                        color: palette.inkMuted,
+                                                      ),
+                                                ),
+                                              ),
                                             ),
+                                            const SizedBox(height: 5),
                                           ],
                                         ),
                                       ],
@@ -683,7 +731,7 @@ class _BestTimeStrip extends StatelessWidget {
     final hasRecord = bestTime != null;
     final label = hasRecord
         ? 'Best time: ${formatElapsed(bestTime!)}'
-        : 'Best time: No record yet';
+        : 'No record yet';
 
     return Semantics(
       label: label,
@@ -727,7 +775,7 @@ class _BestTimeStrip extends StatelessWidget {
                 label,
                 style: theme.textTheme.labelLarge?.copyWith(
                   height: 1.2,
-                  color: palette.ink,
+                  color: hasRecord ? palette.ink : palette.inkMuted,
                   fontWeight: FontWeight.w700,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),

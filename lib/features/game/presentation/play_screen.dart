@@ -547,7 +547,8 @@ class _PlayTopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final palette = FocusGridPalette.of(context);
-    final modeAccent = GameModePresentation.forMode(mode).accentColor;
+    final modePresentation = GameModePresentation.forMode(mode);
+    final modeAccent = modePresentation.accentColor;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final progress = totalCells == 0
         ? 0.0
@@ -558,21 +559,10 @@ class _PlayTopBar extends StatelessWidget {
         : expectedTile != null
         ? '${expectedTile!.value}'
         : '✓';
-    final isSecondarySwitchTarget =
-        mode == GameMode.switchGrid &&
-        !isReady &&
-        expectedTile?.series == TileSeries.secondary;
-    final badgeBackgroundColor = isSecondarySwitchTarget
-        ? palette.ink
-        : modeAccent;
     final targetSemantics = isReady
-        ? (mode == GameMode.switchGrid
-              ? 'Next number: blue 1'
-              : 'Next number: 1')
+        ? 'Next number: 1'
         : expectedTile != null
-        ? (mode == GameMode.switchGrid
-              ? 'Next number: ${expectedTile!.series == TileSeries.primary ? 'blue' : 'white'} ${expectedTile!.value}'
-              : 'Next number: ${expectedTile!.value}')
+        ? 'Next number: ${expectedTile!.value}'
         : 'Board complete';
     const cardRadius = BorderRadius.all(Radius.circular(20));
 
@@ -711,70 +701,101 @@ class _PlayTopBar extends StatelessWidget {
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
-                                Semantics(
-                                  label: targetSemantics,
-                                  excludeSemantics: true,
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(
-                                        'NEXT',
-                                        style: theme.textTheme.labelMedium
-                                            ?.copyWith(
-                                              fontSize: 13.5,
-                                              fontWeight: FontWeight.w700,
-                                              letterSpacing: 1.3,
-                                              color: palette.inkMuted,
+                                if (mode == GameMode.switchGrid)
+                                  Expanded(
+                                    child: SizedBox(
+                                      height: 48,
+                                      child: Align(
+                                        alignment: Alignment.centerLeft,
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          alignment: Alignment.centerLeft,
+                                          child: Text.rich(
+                                            modePresentation.titleSpan(0),
+                                            key: const Key(
+                                              'switch_hud_reminder',
                                             ),
-                                      ),
-                                      const SizedBox(width: 14),
-                                      SizedBox.square(
-                                        dimension: 48,
-                                        child: DecoratedBox(
-                                          key: const Key('target_number_badge'),
-                                          decoration: BoxDecoration(
-                                            color: badgeBackgroundColor,
-                                            borderRadius: BorderRadius.circular(
-                                              12,
-                                            ),
+                                            maxLines: 1,
+                                            style: theme.textTheme.titleMedium
+                                                ?.copyWith(
+                                                  fontSize: 17,
+                                                  height: 1.1,
+                                                  fontWeight: FontWeight.w700,
+                                                  letterSpacing: -0.2,
+                                                  color: palette.ink,
+                                                ),
                                           ),
-                                          child: Padding(
-                                            padding: const EdgeInsets.all(4),
-                                            child: Center(
-                                              child: FittedBox(
-                                                fit: BoxFit.scaleDown,
-                                                child: Text(
-                                                  targetLabel,
-                                                  key: const Key(
-                                                    'target_number_value',
+                                        ),
+                                      ),
+                                    ),
+                                  )
+                                else
+                                  Semantics(
+                                    label: targetSemantics,
+                                    excludeSemantics: true,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          'NEXT',
+                                          style: theme.textTheme.labelMedium
+                                              ?.copyWith(
+                                                fontSize: 13.5,
+                                                fontWeight: FontWeight.w700,
+                                                letterSpacing: 1.3,
+                                                color: palette.inkMuted,
+                                              ),
+                                        ),
+                                        const SizedBox(width: 14),
+                                        SizedBox.square(
+                                          dimension: 48,
+                                          child: DecoratedBox(
+                                            key: const Key(
+                                              'target_number_badge',
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: modeAccent,
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
+                                            ),
+                                            child: Padding(
+                                              padding: const EdgeInsets.all(4),
+                                              child: Center(
+                                                child: FittedBox(
+                                                  fit: BoxFit.scaleDown,
+                                                  child: Text(
+                                                    targetLabel,
+                                                    key: const Key(
+                                                      'target_number_value',
+                                                    ),
+                                                    textAlign: TextAlign.center,
+                                                    style: theme
+                                                        .textTheme
+                                                        .headlineSmall
+                                                        ?.copyWith(
+                                                          fontSize: 24,
+                                                          height: 1.0,
+                                                          fontWeight:
+                                                              FontWeight.w800,
+                                                          color:
+                                                              palette.badgeInk,
+                                                          fontFeatures: const [
+                                                            FontFeature.tabularFigures(),
+                                                          ],
+                                                        ),
                                                   ),
-                                                  textAlign: TextAlign.center,
-                                                  style: theme
-                                                      .textTheme
-                                                      .headlineSmall
-                                                      ?.copyWith(
-                                                        fontSize: 24,
-                                                        height: 1.0,
-                                                        fontWeight:
-                                                            FontWeight.w800,
-                                                        color: palette.badgeInk,
-                                                        fontFeatures: const [
-                                                          FontFeature.tabularFigures(),
-                                                        ],
-                                                      ),
                                                 ),
                                               ),
                                             ),
                                           ),
                                         ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
-                                ),
                                 if (formattedRecord != null) ...[
                                   const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
+                                  if (mode == GameMode.switchGrid)
+                                    Column(
                                       crossAxisAlignment:
                                           CrossAxisAlignment.end,
                                       mainAxisSize: MainAxisSize.min,
@@ -809,8 +830,46 @@ class _PlayTopBar extends StatelessWidget {
                                               ),
                                         ),
                                       ],
+                                    )
+                                  else
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.end,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            'BEST',
+                                            maxLines: 1,
+                                            style: theme.textTheme.labelSmall
+                                                ?.copyWith(
+                                                  fontSize: 11,
+                                                  height: 1.15,
+                                                  fontWeight: FontWeight.w700,
+                                                  letterSpacing: 1.1,
+                                                  color: palette.inkMuted,
+                                                ),
+                                          ),
+                                          const SizedBox(height: 3),
+                                          Text(
+                                            formattedRecord,
+                                            key: const Key('hud_record_text'),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: theme.textTheme.titleMedium
+                                                ?.copyWith(
+                                                  fontSize: 19,
+                                                  height: 1.15,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: palette.ink,
+                                                  fontFeatures: const [
+                                                    FontFeature.tabularFigures(),
+                                                  ],
+                                                ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
-                                  ),
                                 ],
                               ],
                             ),
