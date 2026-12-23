@@ -169,9 +169,9 @@ class _BoardCellState extends State<_BoardCell> {
     final palette = FocusGridPalette.of(context);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final modeAccent = GameModePresentation.forMode(widget.mode).accentColor;
+    final isSwitchMode = widget.mode == GameMode.switchGrid;
     final isPrimarySwitchTile =
-        widget.mode == GameMode.switchGrid &&
-        widget.tile.series == TileSeries.primary;
+        isSwitchMode && widget.tile.series == TileSeries.primary;
 
     final backgroundColor = switch ((widget.isWrong, widget.isFound)) {
       (true, _) => palette.error,
@@ -181,13 +181,21 @@ class _BoardCellState extends State<_BoardCell> {
 
     final textColor = switch ((widget.isWrong, widget.isFound)) {
       (true, _) => palette.ink,
-      (false, true) => palette.inkFound,
+      (false, true) =>
+        isPrimarySwitchTile
+            ? modeAccent.withValues(alpha: 0.48)
+            : isSwitchMode
+            ? palette.ink.withValues(alpha: 0.25)
+            : palette.inkFound,
       (false, false) => isPrimarySwitchTile ? modeAccent : palette.ink,
     };
 
     final borderColor = switch ((widget.isWrong, widget.isFound)) {
       (true, _) => palette.error,
-      (false, true) => palette.borderFound,
+      (false, true) =>
+        isPrimarySwitchTile
+            ? modeAccent.withValues(alpha: 0.26)
+            : palette.borderFound,
       (false, false) =>
         isPrimarySwitchTile
             ? modeAccent.withValues(alpha: 0.42)

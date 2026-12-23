@@ -794,6 +794,32 @@ void main() {
       await tester.tap(find.byKey(const Key('board_cell_1')));
       await tester.pump();
 
+      // Found Switch tiles preserve dimmed series tint and stay distinct from each other.
+      final foundPrimaryText = tester.widget<Text>(
+        find.descendant(
+          of: find.byKey(const Key('board_cell_0')),
+          matching: find.byType(Text),
+        ),
+      );
+      final foundSecondaryText = tester.widget<Text>(
+        find.descendant(
+          of: find.byKey(const Key('board_cell_1')),
+          matching: find.byType(Text),
+        ),
+      );
+      expect(
+        foundPrimaryText.style?.color,
+        switchAccent.withValues(alpha: 0.48),
+      );
+      expect(
+        foundSecondaryText.style?.color,
+        FocusGridPalette.dark.ink.withValues(alpha: 0.25),
+      );
+      expect(
+        foundPrimaryText.style?.color,
+        isNot(equals(foundSecondaryText.style?.color)),
+      );
+
       // Tapping white 2 (stepIndex 5) when target is primary 2 (stepIndex 2) -> miss!
       expect(sequence[5].value, 2);
       expect(sequence[5].series, TileSeries.secondary);
