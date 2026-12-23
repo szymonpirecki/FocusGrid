@@ -11,7 +11,9 @@ import 'features/game/data/shared_prefs_game_mode_repository.dart';
 import 'features/game/domain/game_mode_repository.dart';
 import 'features/game/presentation/home_screen.dart';
 import 'features/stats/data/shared_prefs_best_times_repository.dart';
+import 'features/stats/data/shared_prefs_echo_stats_repository.dart';
 import 'features/stats/domain/best_times_repository.dart';
+import 'features/stats/domain/echo_stats_repository.dart';
 
 void main() {
   runApp(FocusGridApp(bestTimesRepository: SharedPrefsBestTimesRepository()));
@@ -19,6 +21,7 @@ void main() {
 
 class FocusGridApp extends StatefulWidget {
   final BestTimesRepository? bestTimesRepository;
+  final EchoStatsRepository? echoStatsRepository;
   final GameModeRepository? gameModeRepository;
   final GameFeedbackController? feedbackController;
   final Random? modeSlotRandom;
@@ -26,6 +29,7 @@ class FocusGridApp extends StatefulWidget {
   const FocusGridApp({
     super.key,
     this.bestTimesRepository,
+    this.echoStatsRepository,
     this.gameModeRepository,
     this.feedbackController,
     this.modeSlotRandom,
@@ -37,12 +41,17 @@ class FocusGridApp extends StatefulWidget {
 
 class _FocusGridAppState extends State<FocusGridApp> {
   BestTimesRepository? _ownedBestTimesRepository;
+  EchoStatsRepository? _ownedEchoStatsRepository;
   GameModeRepository? _ownedGameModeRepository;
   GameFeedbackController? _ownedFeedbackController;
 
   BestTimesRepository get _bestTimesRepository =>
       widget.bestTimesRepository ??
       (_ownedBestTimesRepository ??= SharedPrefsBestTimesRepository());
+
+  EchoStatsRepository get _echoStatsRepository =>
+      widget.echoStatsRepository ??
+      (_ownedEchoStatsRepository ??= SharedPrefsEchoStatsRepository());
 
   GameModeRepository get _gameModeRepository =>
       widget.gameModeRepository ??
@@ -97,6 +106,7 @@ class _FocusGridAppState extends State<FocusGridApp> {
       themeMode: ThemeMode.dark,
       home: HomeScreen(
         bestTimesRepository: _bestTimesRepository,
+        echoStatsRepository: _echoStatsRepository,
         gameModeRepository: _gameModeRepository,
         feedbackController: _feedbackController,
         modeSlotRandom: widget.modeSlotRandom,

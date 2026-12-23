@@ -13,7 +13,10 @@ enum GameMode {
   ),
 
   /// Working-memory variant: tap 1..K in order; numbers vanish after tapping 1.
-  ghost(storageId: 'ghost', bestTimeKeyPrefix: 'ghost', label: 'Ghost');
+  ghost(storageId: 'ghost', bestTimeKeyPrefix: 'ghost', label: 'Ghost'),
+
+  /// Spatial N-Back variant: fixed 3×3 grid with timed flashes and Match action.
+  echo(storageId: 'echo', bestTimeKeyPrefix: 'echo', label: 'Echo');
 
   final String storageId;
 
@@ -28,6 +31,9 @@ enum GameMode {
     required this.label,
   });
 
+  /// Whether this mode is a timed board-size race (`3×3`–`6×6`).
+  bool get isTimedRace => this != GameMode.echo;
+
   /// Number of active target tiles in a round on a [side]×[side] board.
   ///
   /// For [schulte] and [switchGrid], every cell is active (`side * side`).
@@ -36,6 +42,9 @@ enum GameMode {
     return switch (this) {
       GameMode.schulte || GameMode.switchGrid => side * side,
       GameMode.ghost => 2 * side - 1,
+      GameMode.echo => throw UnsupportedError(
+        'GameMode.echo uses a fixed 3×3 grid and EchoConfig rounds instead of board-size targets.',
+      ),
     };
   }
 

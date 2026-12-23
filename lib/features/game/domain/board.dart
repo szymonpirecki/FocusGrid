@@ -110,6 +110,9 @@ final class Board {
           ),
         ),
       ),
+      GameMode.echo => throw UnsupportedError(
+        'GameMode.echo uses EchoSequenceGenerator instead of Board.',
+      ),
     };
   }
 

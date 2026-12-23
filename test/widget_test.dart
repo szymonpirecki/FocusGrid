@@ -16,6 +16,7 @@ import 'package:focus_grid/main.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'features/stats/in_memory_best_times_repository.dart';
+import 'features/stats/in_memory_echo_stats_repository.dart';
 
 final class _FailingBestTimesRepository implements BestTimesRepository {
   @override
@@ -151,10 +152,23 @@ void main() {
     for (final mode in GameMode.values) {
       await tester.tap(find.byKey(Key('game_mode_tile_${mode.storageId}')));
       await tester.pumpAndSettle();
-      for (final label in ['3×3', '4×4', '5×5', '6×6']) {
-        await tester.tap(find.text(label));
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
+      if (mode.isTimedRace) {
+        for (final label in ['3×3', '4×4', '5×5', '6×6']) {
+          await tester.tap(find.text(label));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+        }
+      } else {
+        for (final level in [2, 3, 4]) {
+          await tester.tap(find.byKey(Key('echo_level_$level')));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+        }
+        for (final rounds in [10, 15, 20]) {
+          await tester.tap(find.byKey(Key('echo_rounds_$rounds')));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+        }
       }
 
       // Primary CTA stays fully visible above the bottom edge of a 667px screen.
@@ -563,15 +577,13 @@ void main() {
       await tester.pumpAndSettle();
 
       final gridRect = tester.getRect(find.byKey(const Key('home_mode_grid')));
-      final schulteCenter = tester.getCenter(
-        find.byKey(const Key('game_mode_tile_schulte')),
-      );
-      final switchCenter = tester.getCenter(
-        find.byKey(const Key('game_mode_tile_switch_grid')),
-      );
-      final ghostCenter = tester.getCenter(
-        find.byKey(const Key('game_mode_tile_ghost')),
-      );
+      final modeCenters = <GameMode, Offset>{
+        for (final mode in GameMode.values)
+          mode: tester.getCenter(
+            find.byKey(Key('game_mode_tile_${mode.storageId}')),
+          ),
+      };
+      final switchCenter = modeCenters[GameMode.switchGrid]!;
 
       // Pick a grid corner that is well beyond 24dp from all game tiles.
       final corners = [
@@ -581,10 +593,9 @@ void main() {
         gridRect.bottomRight + const Offset(-4, -4),
       ];
       final distantCorner = corners.firstWhere(
-        (point) =>
-            (point - schulteCenter).distance > 30 &&
-            (point - switchCenter).distance > 30 &&
-            (point - ghostCenter).distance > 30,
+        (point) => modeCenters.values.every(
+          (center) => (point - center).distance > 30,
+        ),
       );
 
       await tester.tapAt(distantCorner);
@@ -654,6 +665,97 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('No record yet'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'HomeScreen switches to Echo mode, updates N-Back and rounds selectors, shows per-(N, rounds) accuracy, and opens EchoPlayScreen',
+    (tester) async {
+      final repo = InMemoryBestTimesRepository();
+      final echoRepo = InMemoryEchoStatsRepository({
+        (2, 20): 88,
+        (3, 10): 100,
+        (4, 15): 75,
+      });
+      final modeRepo = _InMemoryGameModeRepository();
+      final feedback = GameFeedbackController();
+      addTearDown(feedback.dispose);
+
+      // Verify compact mobile layout fits cleanly without overflow.
+      tester.view.physicalSize = const Size(375, 667);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        FocusGridApp(
+          bestTimesRepository: repo,
+          echoStatsRepository: echoRepo,
+          gameModeRepository: modeRepo,
+          feedbackController: feedback,
+          modeSlotRandom: Random(42),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final echoTileFinder = find.byKey(const Key('game_mode_tile_echo'));
+      expect(echoTileFinder, findsOneWidget);
+
+      await tester.tap(echoTileFinder);
+      await tester.pumpAndSettle();
+
+      final bannerBox = tester.widget<AnimatedContainer>(
+        find.byKey(const Key('home_header_banner')),
+      );
+      expect(
+        (bannerBox.decoration! as BoxDecoration).color,
+        GameModePresentation.echo.accentColor,
+      );
+      expect(find.text('Echo · Working Memory'), findsOneWidget);
+      expect(find.text('Match 2 Back', findRichText: true), findsOneWidget);
+      expect(
+        find.text('Tap Match when the tile repeats 2 steps back.'),
+        findsOneWidget,
+      );
+      expect(find.text('STEPS BACK'), findsOneWidget);
+      expect(find.text('ROUNDS'), findsOneWidget);
+      expect(find.text('BOARD SIZE'), findsNothing);
+      expect(find.byKey(const Key('echo_level_1')), findsNothing);
+      expect(find.byKey(const Key('echo_rounds_30')), findsNothing);
+      expect(find.text('Best accuracy: 88%'), findsOneWidget);
+      expect(await modeRepo.loadSelectedMode(), GameMode.echo);
+
+      // Select 3 steps back + 10 rounds -> 100% record
+      await tester.tap(find.byKey(const Key('echo_level_3')));
+      await tester.pumpAndSettle();
+      expect(find.text('Match 3 Back', findRichText: true), findsOneWidget);
+      expect(
+        find.text('Tap Match when the tile repeats 3 steps back.'),
+        findsOneWidget,
+      );
+      expect(find.text('No record yet'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('echo_rounds_10')));
+      await tester.pumpAndSettle();
+      expect(find.text('Best accuracy: 100%'), findsOneWidget);
+
+      // Select 4 steps back + 15 rounds -> 75% record
+      await tester.tap(find.byKey(const Key('echo_level_4')));
+      await tester.tap(find.byKey(const Key('echo_rounds_15')));
+      await tester.pumpAndSettle();
+      expect(find.text('Best accuracy: 75%'), findsOneWidget);
+
+      // Launching Play opens EchoPlayScreen with 4 BACK and 15 rounds in ready state
+      await tester.ensureVisible(find.text('Play'));
+      await tester.tap(find.text('Play'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('4 BACK'), findsOneWidget);
+      expect(find.text('00 / 15'), findsOneWidget);
+      expect(find.text('75%'), findsOneWidget);
+      expect(find.text('START'), findsOneWidget);
+
+      await tester.pump(PlayScreen.readyTapBuffer);
     },
   );
 }

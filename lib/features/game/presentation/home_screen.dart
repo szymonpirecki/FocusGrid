@@ -9,9 +9,12 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/duration_formatter.dart';
 import '../../../core/utils/web_modal_backdrop.dart';
 import '../../stats/domain/best_times_repository.dart';
+import '../../stats/domain/echo_stats_repository.dart';
 import '../domain/board.dart';
+import '../domain/echo_config.dart';
 import '../domain/game_mode.dart';
 import '../domain/game_mode_repository.dart';
+import 'echo_play_screen.dart';
 import 'game_mode_presentation.dart';
 import 'play_screen.dart';
 import 'widgets/wayfinding_grid_pictogram.dart';
@@ -21,6 +24,7 @@ import 'widgets/wayfinding_grid_pictogram.dart';
 /// and instant mode & board-size selection with personal best visibility.
 class HomeScreen extends StatefulWidget {
   final BestTimesRepository bestTimesRepository;
+  final EchoStatsRepository? echoStatsRepository;
   final GameModeRepository? gameModeRepository;
   final GameFeedbackController? feedbackController;
   final Random? modeSlotRandom;
@@ -28,6 +32,7 @@ class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
     required this.bestTimesRepository,
+    this.echoStatsRepository,
     this.gameModeRepository,
     this.feedbackController,
     this.modeSlotRandom,
@@ -40,9 +45,13 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   GameMode _selectedMode = GameMode.schulte;
   int _selectedSide = Board.defaultSide;
+  int _selectedEchoLevel = EchoConfig.defaultLevel;
+  int _selectedEchoRounds = EchoConfig.defaultRounds;
   late Map<GameMode, int> _modeSlots;
   Map<(GameMode, int), Duration?> _bestTimes = const {};
+  Map<(int, int), int?> _echoBestAccuracies = const {};
   int _loadGeneration = 0;
+  int _echoLoadGeneration = 0;
   bool _isNavigating = false;
   bool _userChangedMode = false;
 
@@ -55,6 +64,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     unawaited(_loadSelectedMode());
     unawaited(_loadAllBestTimes());
+    unawaited(_loadAllEchoBestAccuracies());
   }
 
   Future<void> _loadSelectedMode() async {
@@ -77,7 +87,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final generation = ++_loadGeneration;
     final pairs = [
       for (final mode in GameMode.values)
-        for (final side in Board.standardSides) (mode, side),
+        if (mode.isTimedRace)
+          for (final side in Board.standardSides) (mode, side),
     ];
     final entries = await Future.wait(
       pairs.map((pair) async {
@@ -99,26 +110,66 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  Future<void> _loadAllEchoBestAccuracies() async {
+    final repository = widget.echoStatsRepository;
+    if (repository == null) return;
+    final generation = ++_echoLoadGeneration;
+    final pairs = [
+      for (final level in EchoConfig.supportedLevels)
+        for (final rounds in EchoConfig.supportedRounds) (level, rounds),
+    ];
+    final entries = await Future.wait(
+      pairs.map((pair) async {
+        final (level, rounds) = pair;
+        try {
+          final best = await repository.getBestAccuracy(
+            nLevel: level,
+            rounds: rounds,
+          );
+          return MapEntry<(int, int), int?>(pair, best);
+        } on Object {
+          return MapEntry<(int, int), int?>(pair, null);
+        }
+      }),
+    );
+    if (!mounted || generation != _echoLoadGeneration) return;
+    setState(() {
+      _echoBestAccuracies = Map<(int, int), int?>.fromEntries(entries);
+    });
+  }
+
   Future<void> _startGame() async {
     if (_isNavigating) return;
     _isNavigating = true;
     widget.feedbackController?.onPlayTapped();
+    final isEcho = _selectedMode == GameMode.echo;
     try {
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) => PlayScreen(
-            boardSide: _selectedSide,
-            mode: _selectedMode,
-            bestTimesRepository: widget.bestTimesRepository,
-            feedbackController: widget.feedbackController,
-          ),
+          builder: (_) => isEcho
+              ? EchoPlayScreen(
+                  nLevel: _selectedEchoLevel,
+                  rounds: _selectedEchoRounds,
+                  echoStatsRepository: widget.echoStatsRepository,
+                  feedbackController: widget.feedbackController,
+                )
+              : PlayScreen(
+                  boardSide: _selectedSide,
+                  mode: _selectedMode,
+                  bestTimesRepository: widget.bestTimesRepository,
+                  feedbackController: widget.feedbackController,
+                ),
         ),
       );
     } finally {
       _isNavigating = false;
     }
     if (!mounted) return;
-    await _loadAllBestTimes();
+    if (isEcho) {
+      await _loadAllEchoBestAccuracies();
+    } else {
+      await _loadAllBestTimes();
+    }
   }
 
   void _selectMode(GameMode mode) {
@@ -143,6 +194,22 @@ class _HomeScreenState extends State<HomeScreen> {
         boardSide: side,
         random: widget.modeSlotRandom,
       );
+    });
+  }
+
+  void _selectEchoLevel(int level) {
+    if (level == _selectedEchoLevel) return;
+    widget.feedbackController?.onSizeSelected();
+    setState(() {
+      _selectedEchoLevel = level;
+    });
+  }
+
+  void _selectEchoRounds(int rounds) {
+    if (rounds == _selectedEchoRounds) return;
+    widget.feedbackController?.onSizeSelected();
+    setState(() {
+      _selectedEchoRounds = rounds;
     });
   }
 
@@ -178,6 +245,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final screenHeight = MediaQuery.sizeOf(context).height;
     final headerVertPad = (screenHeight * 0.032).clamp(20.0, 30.0);
     final bestTime = _bestTimes[(_selectedMode, _selectedSide)];
+    final echoBestAccuracy =
+        _echoBestAccuracies[(_selectedEchoLevel, _selectedEchoRounds)];
+    final isEchoMode = _selectedMode == GameMode.echo;
+    final modeParam = isEchoMode ? _selectedEchoLevel : _selectedSide;
     final modeConfig = GameModePresentation.forMode(_selectedMode);
     final accentColor = modeConfig.accentColor;
 
@@ -325,7 +396,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                                   alignment: Alignment.topLeft,
                                                   child: Text.rich(
                                                     modeConfig.titleSpan(
-                                                      _selectedSide,
+                                                      modeParam,
                                                     ),
                                                     key: const Key(
                                                       'home_mode_title',
@@ -344,10 +415,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                                 child: Align(
                                                   alignment: Alignment.topLeft,
                                                   child: Text(
-                                                    modeConfig
-                                                        .descriptionForSide(
-                                                          _selectedSide,
-                                                        ),
+                                                    modeConfig.descriptionFor(
+                                                      modeParam,
+                                                    ),
                                                     maxLines: 2,
                                                     overflow:
                                                         TextOverflow.ellipsis,
@@ -411,42 +481,143 @@ class _HomeScreenState extends State<HomeScreen> {
                                     const SizedBox(height: 20),
                                     Container(height: 2, color: palette.border),
                                     const SizedBox(height: 14),
-                                    Text(
-                                      'BOARD SIZE',
-                                      style: theme.textTheme.labelSmall
-                                          ?.copyWith(
-                                            letterSpacing: 1.4,
-                                            fontWeight: FontWeight.w700,
-                                            color: palette.ink,
-                                          ),
-                                    ),
-                                    const SizedBox(height: 10),
-                                    Row(
-                                      children: [
-                                        for (
-                                          var i = 0;
-                                          i < Board.standardSides.length;
-                                          i++
-                                        ) ...[
-                                          if (i > 0) const SizedBox(width: 8),
-                                          Expanded(
-                                            child: _SizeCard(
-                                              side: Board.standardSides[i],
-                                              selected:
-                                                  Board.standardSides[i] ==
-                                                  _selectedSide,
-                                              accentColor: accentColor,
-                                              onTap: () => _selectSide(
-                                                Board.standardSides[i],
+                                    if (isEchoMode) ...[
+                                      Text(
+                                        'STEPS BACK',
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                              letterSpacing: 1.4,
+                                              fontWeight: FontWeight.w700,
+                                              color: palette.ink,
+                                            ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Row(
+                                        children: [
+                                          for (
+                                            var i = 0;
+                                            i <
+                                                EchoConfig
+                                                    .supportedLevels
+                                                    .length;
+                                            i++
+                                          ) ...[
+                                            if (i > 0) const SizedBox(width: 8),
+                                            Expanded(
+                                              child: _OptionCard(
+                                                key: Key(
+                                                  'echo_level_${EchoConfig.supportedLevels[i]}',
+                                                ),
+                                                label:
+                                                    '${EchoConfig.supportedLevels[i]}',
+                                                semanticLabel:
+                                                    '${EchoConfig.supportedLevels[i]} steps back',
+                                                selected:
+                                                    EchoConfig
+                                                        .supportedLevels[i] ==
+                                                    _selectedEchoLevel,
+                                                accentColor: accentColor,
+                                                verticalPadding: 11,
+                                                onTap: () => _selectEchoLevel(
+                                                  EchoConfig.supportedLevels[i],
+                                                ),
                                               ),
                                             ),
-                                          ),
+                                          ],
                                         ],
-                                      ],
-                                    ),
+                                      ),
+                                      const SizedBox(height: 10),
+                                      Text(
+                                        'ROUNDS',
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                              letterSpacing: 1.4,
+                                              fontWeight: FontWeight.w700,
+                                              color: palette.ink,
+                                            ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Row(
+                                        children: [
+                                          for (
+                                            var i = 0;
+                                            i <
+                                                EchoConfig
+                                                    .supportedRounds
+                                                    .length;
+                                            i++
+                                          ) ...[
+                                            if (i > 0) const SizedBox(width: 8),
+                                            Expanded(
+                                              child: _OptionCard(
+                                                key: Key(
+                                                  'echo_rounds_${EchoConfig.supportedRounds[i]}',
+                                                ),
+                                                label:
+                                                    '${EchoConfig.supportedRounds[i]}',
+                                                semanticLabel:
+                                                    '${EchoConfig.supportedRounds[i]} rounds',
+                                                selected:
+                                                    EchoConfig
+                                                        .supportedRounds[i] ==
+                                                    _selectedEchoRounds,
+                                                accentColor: accentColor,
+                                                verticalPadding: 9,
+                                                onTap: () => _selectEchoRounds(
+                                                  EchoConfig.supportedRounds[i],
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    ] else ...[
+                                      Text(
+                                        'BOARD SIZE',
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                              letterSpacing: 1.4,
+                                              fontWeight: FontWeight.w700,
+                                              color: palette.ink,
+                                            ),
+                                      ),
+                                      const SizedBox(height: 10),
+                                      Row(
+                                        children: [
+                                          for (
+                                            var i = 0;
+                                            i < Board.standardSides.length;
+                                            i++
+                                          ) ...[
+                                            if (i > 0) const SizedBox(width: 8),
+                                            Expanded(
+                                              child: _SizeCard(
+                                                side: Board.standardSides[i],
+                                                selected:
+                                                    Board.standardSides[i] ==
+                                                    _selectedSide,
+                                                accentColor: accentColor,
+                                                onTap: () => _selectSide(
+                                                  Board.standardSides[i],
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    ],
                                     const SizedBox(height: 14),
-                                    _BestTimeStrip(
-                                      bestTime: bestTime,
+                                    _BestRecordStrip(
+                                      hasRecord: isEchoMode
+                                          ? echoBestAccuracy != null
+                                          : bestTime != null,
+                                      label: isEchoMode
+                                          ? (echoBestAccuracy != null
+                                                ? 'Best accuracy: $echoBestAccuracy%'
+                                                : 'No record yet')
+                                          : (bestTime != null
+                                                ? 'Best time: ${formatElapsed(bestTime)}'
+                                                : 'No record yet'),
                                       accentColor: accentColor,
                                     ),
                                     const SizedBox(height: 18),
@@ -652,17 +823,22 @@ class _GameModeGridSelector extends StatelessWidget {
   }
 }
 
-class _SizeCard extends StatelessWidget {
-  final int side;
+class _OptionCard extends StatelessWidget {
+  final String label;
+  final String semanticLabel;
   final bool selected;
   final Color accentColor;
+  final double verticalPadding;
   final VoidCallback onTap;
 
-  const _SizeCard({
-    required this.side,
+  const _OptionCard({
+    super.key,
+    required this.label,
+    required this.semanticLabel,
     required this.selected,
     required this.accentColor,
     required this.onTap,
+    this.verticalPadding = 14,
   });
 
   @override
@@ -676,7 +852,7 @@ class _SizeCard extends StatelessWidget {
       button: true,
       selected: selected,
       excludeSemantics: true,
-      label: 'Board $side by $side',
+      label: semanticLabel,
       child: AnimatedContainer(
         duration: reduceMotion
             ? Duration.zero
@@ -695,11 +871,14 @@ class _SizeCard extends StatelessWidget {
             onTap: onTap,
             borderRadius: borderRadius,
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
+              padding: EdgeInsets.symmetric(
+                vertical: verticalPadding,
+                horizontal: 4,
+              ),
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
-                  '$side×$side',
+                  label,
                   textAlign: TextAlign.center,
                   style: theme.textTheme.titleMedium?.copyWith(
                     height: 1.1,
@@ -717,21 +896,47 @@ class _SizeCard extends StatelessWidget {
   }
 }
 
-class _BestTimeStrip extends StatelessWidget {
-  final Duration? bestTime;
+class _SizeCard extends StatelessWidget {
+  final int side;
+  final bool selected;
+  final Color accentColor;
+  final VoidCallback onTap;
+
+  const _SizeCard({
+    required this.side,
+    required this.selected,
+    required this.accentColor,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return _OptionCard(
+      label: '$side×$side',
+      semanticLabel: 'Board $side by $side',
+      selected: selected,
+      accentColor: accentColor,
+      onTap: onTap,
+    );
+  }
+}
+
+class _BestRecordStrip extends StatelessWidget {
+  final bool hasRecord;
+  final String label;
   final Color accentColor;
 
-  const _BestTimeStrip({required this.bestTime, required this.accentColor});
+  const _BestRecordStrip({
+    required this.hasRecord,
+    required this.label,
+    required this.accentColor,
+  });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final palette = FocusGridPalette.of(context);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final hasRecord = bestTime != null;
-    final label = hasRecord
-        ? 'Best time: ${formatElapsed(bestTime!)}'
-        : 'No record yet';
 
     return Semantics(
       label: label,

@@ -8,56 +8,76 @@ void main() {
       final schulte = GameModePresentation.forMode(GameMode.schulte);
       final switchMode = GameModePresentation.forMode(GameMode.switchGrid);
       final ghost = GameModePresentation.forMode(GameMode.ghost);
+      final echo = GameModePresentation.forMode(GameMode.echo);
 
       expect(GameModePresentation.all.length, GameMode.values.length);
       expect(schulte.accentColor.toARGB32(), 0xFFF5C400);
       expect(switchMode.accentColor.toARGB32(), 0xFF60A3FB);
       expect(ghost.accentColor.toARGB32(), 0xFFC882F0);
+      expect(echo.accentColor.toARGB32(), 0xFFFF5A5F);
 
-      expect(schulte.titleForSide(3), 'Min Up');
-      expect(schulte.titleForSide(5), 'Min Up');
-      expect(schulte.descriptionForSide(4), 'Tap 1\u2060–\u206016 in order.');
+      expect(schulte.titleFor(3), 'Min Up');
+      expect(schulte.titleFor(5), 'Min Up');
+      expect(schulte.descriptionFor(4), 'Tap 1\u2060–\u206016 in order.');
 
-      expect(switchMode.titleForSide(3), 'Min Up · Max Down');
-      expect(switchMode.titleForSide(4), 'Min Up · Max Down');
-      expect(switchMode.titleForSide(5), 'Min Up · Max Down');
-      expect(switchMode.titleForSide(6), 'Min Up · Max Down');
+      expect(switchMode.titleFor(3), 'Min Up · Max Down');
+      expect(switchMode.titleFor(4), 'Min Up · Max Down');
+      expect(switchMode.titleFor(5), 'Min Up · Max Down');
+      expect(switchMode.titleFor(6), 'Min Up · Max Down');
       expect(
-        switchMode.descriptionForSide(3),
+        switchMode.descriptionFor(3),
         'Take turns: blue 1\u2060–\u20605, white\u00A04\u2060–\u20601.',
       );
       expect(
-        switchMode.descriptionForSide(4),
+        switchMode.descriptionFor(4),
         'Take turns: blue 1\u2060–\u20608, white\u00A08\u2060–\u20601.',
       );
       expect(
-        switchMode.descriptionForSide(5),
+        switchMode.descriptionFor(5),
         'Take turns: blue 1\u2060–\u206013, white\u00A012\u2060–\u20601.',
       );
       expect(
-        switchMode.descriptionForSide(6),
+        switchMode.descriptionFor(6),
         'Take turns: blue 1\u2060–\u206018, white\u00A018\u2060–\u20601.',
       );
 
       expect(ghost.subtitle, 'Ghost · Working Memory');
       expect(ghost.accentedTitlePrefix, isNull);
-      expect(ghost.titleForSide(3), 'Memory Up');
-      expect(ghost.titleForSide(5), 'Memory Up');
+      expect(ghost.titleFor(3), 'Memory Up');
+      expect(ghost.titleFor(5), 'Memory Up');
       expect(
-        ghost.descriptionForSide(3),
+        ghost.descriptionFor(3),
         'Tap 1\u2060–\u20605 in order. Numbers vanish after 1.',
       );
       expect(
-        ghost.descriptionForSide(4),
+        ghost.descriptionFor(4),
         'Tap 1\u2060–\u20607 in order. Numbers vanish after 1.',
       );
       expect(
-        ghost.descriptionForSide(5),
+        ghost.descriptionFor(5),
         'Tap 1\u2060–\u20609 in order. Numbers vanish after 1.',
       );
       expect(
-        ghost.descriptionForSide(6),
+        ghost.descriptionFor(6),
         'Tap 1\u2060–\u206011 in order. Numbers vanish after 1.',
+      );
+
+      expect(echo.subtitle, 'Echo · Working Memory');
+      expect(echo.accentedTitlePrefix, isNull);
+      expect(echo.titleFor(2), 'Match 2 Back');
+      expect(echo.titleFor(3), 'Match 3 Back');
+      expect(echo.titleFor(4), 'Match 4 Back');
+      expect(
+        echo.descriptionFor(2),
+        'Tap Match when the tile repeats 2 steps back.',
+      );
+      expect(
+        echo.descriptionFor(3),
+        'Tap Match when the tile repeats 3 steps back.',
+      );
+      expect(
+        echo.descriptionFor(4),
+        'Tap Match when the tile repeats 4 steps back.',
       );
     });
   });

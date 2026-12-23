@@ -22,11 +22,12 @@ final class GameModePresentation {
   /// Optional leading prefix of [titleForSide] highlighted with [accentColor].
   final String? accentedTitlePrefix;
 
-  /// Builds the dynamic card title for a given board size.
-  final String Function(int boardSide) titleBuilder;
+  /// Builds the dynamic card title for the mode's primary parameter
+  /// (board side for timed races, N-Back depth for Echo).
+  final String Function(int param) titleBuilder;
 
   /// Builds the short description shown beside the interactive grid on HomeScreen.
-  final String Function(int boardSide) descriptionBuilder;
+  final String Function(int param) descriptionBuilder;
 
   const GameModePresentation({
     required this.mode,
@@ -38,12 +39,12 @@ final class GameModePresentation {
     required this.descriptionBuilder,
   });
 
-  /// Dynamic card title for the given [boardSide].
-  String titleForSide(int boardSide) => titleBuilder(boardSide);
+  /// Dynamic card title for the mode's primary [param] (board side or N-Back depth).
+  String titleFor(int param) => titleBuilder(param);
 
   /// Rich title span highlighting [accentedTitlePrefix] in [accentColor] when set.
-  TextSpan titleSpan(int boardSide) {
-    final fullTitle = titleForSide(boardSide);
+  TextSpan titleSpan(int param) {
+    final fullTitle = titleFor(param);
     final prefix = accentedTitlePrefix;
     if (prefix != null && fullTitle.startsWith(prefix)) {
       return TextSpan(
@@ -59,8 +60,8 @@ final class GameModePresentation {
     return TextSpan(text: fullTitle);
   }
 
-  /// Dynamic card description for the given [boardSide].
-  String descriptionForSide(int boardSide) => descriptionBuilder(boardSide);
+  /// Dynamic card description for the mode's primary [param].
+  String descriptionFor(int param) => descriptionBuilder(param);
 
   static String _schulteTitle(int _) => 'Min Up';
 
@@ -81,6 +82,13 @@ final class GameModePresentation {
   static String _ghostDescription(int boardSide) {
     final count = GameMode.ghost.targetCountForSide(boardSide);
     return 'Tap 1\u2060–\u2060$count in order. Numbers vanish after 1.';
+  }
+
+  static String _echoTitle(int nLevel) => 'Match $nLevel Back';
+
+  static String _echoDescription(int nLevel) {
+    final stepWord = nLevel == 1 ? 'step' : 'steps';
+    return 'Tap Match when the tile repeats $nLevel $stepWord back.';
   }
 
   static const GameModePresentation schulte = GameModePresentation(
@@ -111,12 +119,22 @@ final class GameModePresentation {
     descriptionBuilder: _ghostDescription,
   );
 
+  static const GameModePresentation echo = GameModePresentation(
+    mode: GameMode.echo,
+    accentColor: Color(0xFFFF5A5F),
+    headerMutedColor: Color(0xFF4A0E12),
+    subtitle: 'Echo · Working Memory',
+    titleBuilder: _echoTitle,
+    descriptionBuilder: _echoDescription,
+  );
+
   /// Exhaustive mapping from [GameMode] to its presentation config.
   static GameModePresentation forMode(GameMode mode) {
     return switch (mode) {
       GameMode.schulte => schulte,
       GameMode.switchGrid => switchGrid,
       GameMode.ghost => ghost,
+      GameMode.echo => echo,
     };
   }
 
