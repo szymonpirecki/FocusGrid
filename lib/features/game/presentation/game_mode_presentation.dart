@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/theme/game_accent_palette.dart';
 import '../domain/game_mode.dart';
 
 /// Presentation metadata (colors and copy) for each FocusGrid [GameMode].
@@ -93,8 +94,8 @@ final class GameModePresentation {
 
   static const GameModePresentation schulte = GameModePresentation(
     mode: GameMode.schulte,
-    accentColor: Color(0xFFF5C400),
-    headerMutedColor: Color(0xFF3F3500),
+    accentColor: GameAccentPalette.schulte,
+    headerMutedColor: Color(0xFF422106),
     subtitle: 'Schulte Table · Visual Training',
     titleBuilder: _schulteTitle,
     descriptionBuilder: _schulteDescription,
@@ -102,8 +103,8 @@ final class GameModePresentation {
 
   static const GameModePresentation switchGrid = GameModePresentation(
     mode: GameMode.switchGrid,
-    accentColor: Color(0xFF60A3FB),
-    headerMutedColor: Color(0xFF0E294D),
+    accentColor: GameAccentPalette.switchGrid,
+    headerMutedColor: Color(0xFF0D263C),
     subtitle: 'Switch · Cognitive Flexibility',
     accentedTitlePrefix: 'Min Up',
     titleBuilder: _switchTitle,
@@ -112,7 +113,7 @@ final class GameModePresentation {
 
   static const GameModePresentation ghost = GameModePresentation(
     mode: GameMode.ghost,
-    accentColor: Color(0xFFC882F0),
+    accentColor: GameAccentPalette.ghost,
     headerMutedColor: Color(0xFF36144A),
     subtitle: 'Ghost · Working Memory',
     titleBuilder: _ghostTitle,
@@ -121,8 +122,8 @@ final class GameModePresentation {
 
   static const GameModePresentation echo = GameModePresentation(
     mode: GameMode.echo,
-    accentColor: Color(0xFFFF5A5F),
-    headerMutedColor: Color(0xFF4A0E12),
+    accentColor: GameAccentPalette.echo,
+    headerMutedColor: Color(0xFF3F3100),
     subtitle: 'Echo · Working Memory',
     titleBuilder: _echoTitle,
     descriptionBuilder: _echoDescription,

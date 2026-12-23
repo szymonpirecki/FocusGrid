@@ -39,7 +39,11 @@ class BoardGrid extends StatelessWidget {
     final palette = FocusGridPalette.of(context);
     final effectiveSide = board?.side ?? side;
     final totalCells = effectiveSide * effectiveSide;
-    final spacing = effectiveSide >= 6 ? 5.0 : 6.0;
+    final spacing = switch (effectiveSide) {
+      >= 7 => 3.0,
+      6 => 5.0,
+      _ => 6.0,
+    };
     final isEvenBoard = effectiveSide.isEven;
 
     final grid = GridView.builder(
@@ -117,7 +121,8 @@ double _tileBorderRadius(int boardSide) {
   return switch (boardSide) {
     <= 4 => 16.0,
     5 => 14.0,
-    _ => 12.0,
+    6 => 12.0,
+    _ => 8.0,
   };
 }
 
@@ -266,7 +271,10 @@ class _BoardCell extends StatelessWidget {
             decoration: BoxDecoration(
               color: backgroundColor,
               borderRadius: borderRadius,
-              border: Border.all(color: borderColor, width: isFound ? 1.5 : 2),
+              border: Border.all(
+                color: borderColor,
+                width: isFound || boardSide >= 7 ? 1.5 : 2,
+              ),
               boxShadow: isWrong
                   ? [
                       BoxShadow(
@@ -283,7 +291,7 @@ class _BoardCell extends StatelessWidget {
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Padding(
-                        padding: const EdgeInsets.all(4),
+                        padding: EdgeInsets.all(boardSide >= 7 ? 2 : 4),
                         child: Text(
                           '${tile.value}',
                           style: TextStyle(
@@ -308,7 +316,8 @@ class _BoardCell extends StatelessWidget {
       <= 3 => 38,
       4 => 32,
       5 => 26,
-      _ => 22,
+      6 => 22,
+      _ => 16,
     };
   }
 }

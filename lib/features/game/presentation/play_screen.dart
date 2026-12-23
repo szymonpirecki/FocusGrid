@@ -950,10 +950,9 @@ class _GameResultDialog extends StatelessWidget {
     final theme = Theme.of(context);
     final palette = FocusGridPalette.of(context);
     final modeAccent = GameModePresentation.forMode(result.mode).accentColor;
-    final otherSides = Board.standardSides
+    final otherSides = result.mode.supportedGridSizes
         .where((side) => side != result.boardSide)
-        .take(3)
-        .toList();
+        .toList(growable: false);
     final normalizedResult = normalizeToCentiseconds(result.elapsed);
     final avgPace = formatAveragePace(
       normalizedResult,

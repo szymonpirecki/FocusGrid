@@ -68,18 +68,41 @@ void main() {
   testWidgets(
     'EchoPlayScreen runs ready -> warmup -> active steps -> result dialog and saves record',
     (tester) async {
-      // N = 2, rounds = 10 -> 12 steps total:
+      // N = 2, rounds = 20 -> 22 steps total:
       // Warmup: [0, 1]
       // Step 2: 0 == pos[0](0) -> MATCH  (tap -> hit)
       // Step 3: 1 == pos[1](1) -> MATCH  (no tap -> miss)
       // Step 4: 2 != pos[2](0) -> NON    (tap -> falseAlarm)
       // Step 5: 3 != pos[3](1) -> NON    (no tap -> correctRejection)
       // Step 6: 2 == pos[4](2) -> MATCH  (tap -> hit)
-      // Steps 7..11: non-matches (no tap -> correctRejection)
-      final config = EchoConfig(nLevel: 2, rounds: 10);
+      // Steps 7..21: non-matches (no tap -> 15 correctRejections)
+      final config = EchoConfig(nLevel: 2);
       final sequence = EchoSequence(
         config: config,
-        positions: const [0, 1, 0, 1, 2, 3, 2, 4, 5, 6, 7, 8],
+        positions: const [
+          0,
+          1,
+          0,
+          1,
+          2,
+          3,
+          2,
+          4,
+          5,
+          6,
+          7,
+          8,
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          0,
+        ],
       );
       final repo = InMemoryEchoStatsRepository();
       final sound = _RecordingSoundPlayer();
@@ -111,7 +134,7 @@ void main() {
       expect(find.text('START'), findsOneWidget);
       expect(find.text('Tap anywhere'), findsOneWidget);
       expect(find.text('2 BACK'), findsOneWidget);
-      expect(find.text('00 / 10'), findsOneWidget);
+      expect(find.text('00 / 20'), findsOneWidget);
       expect(find.text('—'), findsOneWidget);
       expect(find.byIcon(Icons.refresh_rounded), findsNothing);
 
@@ -120,7 +143,7 @@ void main() {
       await tester.tap(find.byKey(const Key('echo_ready_tap_overlay')));
       await tester.pump();
 
-      // Step 0 (warmup): cell 0 lit in #FF5A5F, button shows MEMORIZE...
+      // Step 0 (warmup): cell 0 lit in #F6C324, button shows MEMORIZE...
       expect(find.text('MEMORIZE...'), findsOneWidget);
       expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
       final litCell0 = tester.widget<AnimatedContainer>(
@@ -153,11 +176,11 @@ void main() {
       expect(find.text('✓  MATCH'), findsOneWidget);
       expect(sound.events, contains('tap:liquid_plop'));
       await tester.pump(config.stepDuration);
-      expect(find.text('01 / 10'), findsOneWidget);
+      expect(find.text('01 / 20'), findsOneWidget);
 
       // Step 3 (evaluated #2, match -> no tap -> miss)
       await tester.pump(config.stepDuration);
-      expect(find.text('02 / 10'), findsOneWidget);
+      expect(find.text('02 / 20'), findsOneWidget);
       expect(find.byKey(const Key('echo_missed_cue')), findsOneWidget);
 
       // Step 4 (evaluated #3, non-match -> tap -> falseAlarm)
@@ -165,7 +188,7 @@ void main() {
       await tester.pump();
       expect(find.text('✕  WRONG'), findsOneWidget);
       await tester.pump(config.stepDuration);
-      expect(find.text('03 / 10'), findsOneWidget);
+      expect(find.text('03 / 20'), findsOneWidget);
 
       // Step 5 (evaluated #4, non-match -> correctRejection)
       await tester.pump(config.stepDuration);
@@ -175,8 +198,8 @@ void main() {
       await tester.pump();
       await tester.pump(config.stepDuration);
 
-      // Steps 7..11 (remaining 5 non-match steps)
-      for (var i = 0; i < 5; i++) {
+      // Steps 7..21 (remaining 15 non-match steps)
+      for (var i = 0; i < 15; i++) {
         await tester.pump(config.stepDuration);
       }
       await tester.pumpAndSettle();
@@ -192,15 +215,15 @@ void main() {
       );
       expect(find.text('NEW BEST!'), findsOneWidget);
       expect(find.text('Hits: 2/3 · False taps: 1'), findsOneWidget);
-      expect(find.text('Play again (2 back · 10)'), findsOneWidget);
+      expect(find.text('Play again (2 back)'), findsOneWidget);
       expect(sound.events, contains('newBest:liquid_plop'));
-      expect(await repo.getBestAccuracy(nLevel: 2, rounds: 10), 50);
+      expect(await repo.getBestAccuracy(nLevel: 2, rounds: 20), 50);
 
-      // Switching to 3 back from result modal preserves rounds = 10
+      // Switching to 3 back from result modal resets to 00 / 20
       await tester.tap(find.text('3 back'));
       await tester.pumpAndSettle();
       expect(find.text('3 BACK'), findsOneWidget);
-      expect(find.text('00 / 10'), findsOneWidget);
+      expect(find.text('00 / 20'), findsOneWidget);
       expect(find.text('START'), findsOneWidget);
 
       // Clear readyBufferTimer before test teardown
@@ -211,10 +234,33 @@ void main() {
   testWidgets(
     'cancels all active timers cleanly when navigating back mid-run',
     (tester) async {
-      final config = EchoConfig(nLevel: 2, rounds: 10);
+      final config = EchoConfig(nLevel: 2);
       final sequence = EchoSequence(
         config: config,
-        positions: const [0, 1, 0, 2, 3, 4, 5, 6, 7, 8, 0, 1],
+        positions: const [
+          0,
+          1,
+          0,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          0,
+          1,
+          2,
+        ],
       );
 
       await tester.pumpWidget(
@@ -262,10 +308,33 @@ void main() {
   testWidgets('restarting mid-run resets cleanly to ready state', (
     tester,
   ) async {
-    final config = EchoConfig(nLevel: 2, rounds: 10);
+    final config = EchoConfig(nLevel: 2);
     final sequence = EchoSequence(
       config: config,
-      positions: const [0, 1, 0, 2, 3, 4, 5, 6, 7, 8, 0, 1],
+      positions: const [
+        0,
+        1,
+        0,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        0,
+        1,
+        2,
+      ],
     );
 
     await tester.pumpWidget(
@@ -280,21 +349,44 @@ void main() {
     await tester.pump();
 
     expect(find.text('START'), findsOneWidget);
-    expect(find.text('00 / 10'), findsOneWidget);
+    expect(find.text('00 / 20'), findsOneWidget);
     await tester.pump(EchoPlayScreen.readyTapBuffer);
   });
 
   testWidgets(
     'ignores tap before readyTapBuffer, supports Space key, ignores second Match tap, and survives storage error',
     (tester) async {
-      // N = 2, rounds = 10 -> 12 steps:
+      // N = 2, rounds = 20 -> 22 steps:
       // Warmup: [0, 1]
       // Step 2: 0 (match)
-      // Steps 3..11: non-matches
-      final config = EchoConfig(nLevel: 2, rounds: 10);
+      // Steps 3..21: non-matches
+      final config = EchoConfig(nLevel: 2);
       final sequence = EchoSequence(
         config: config,
-        positions: const [0, 1, 0, 2, 3, 4, 5, 6, 7, 8, 0, 1],
+        positions: const [
+          0,
+          1,
+          0,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          0,
+          1,
+          2,
+        ],
       );
 
       await tester.pumpWidget(

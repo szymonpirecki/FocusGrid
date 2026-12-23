@@ -8,9 +8,9 @@ final class EchoConfig {
   static const List<int> supportedLevels = [2, 3, 4];
   static const int defaultLevel = 2;
 
-  /// Supported counts of evaluated trials per round.
-  static const List<int> supportedRounds = [10, 15, 20];
+  /// Fixed count of evaluated trials per Echo round.
   static const int defaultRounds = 20;
+  static const List<int> supportedRounds = [defaultRounds];
 
   /// Default stimulus presentation timings (650 ms lit + 1350 ms blank = 2000 ms).
   static const Duration defaultStimulusDuration = Duration(milliseconds: 650);
@@ -76,7 +76,7 @@ final class EchoConfig {
   Duration get stepDuration => stimulusDuration + interStimulusDuration;
 
   /// Exact number of guaranteed match trials within [rounds] evaluated steps
-  /// (`3` for 10, `5` for 15, `7` for 20).
+  /// (`7` for 20 rounds).
   int get targetMatchCount => (rounds * defaultMatchRatio).round();
 
   @override

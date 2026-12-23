@@ -20,19 +20,17 @@ void main() {
       expect(config.targetMatchCount, 7);
     });
 
-    test('computes expected targetMatchCount for all supported rounds', () {
-      const expectedMatches = <int, int>{10: 3, 15: 5, 20: 7};
-
-      for (final entry in expectedMatches.entries) {
-        final config = EchoConfig(rounds: entry.key);
-        expect(config.targetMatchCount, entry.value);
-      }
+    test('computes expected targetMatchCount for fixed 20 rounds', () {
+      final config = EchoConfig();
+      expect(EchoConfig.supportedRounds, const [20]);
+      expect(config.targetMatchCount, 7);
     });
 
     test('rejects invalid nLevel, rounds, or durations', () {
       expect(() => EchoConfig(nLevel: 1), throwsArgumentError);
       expect(() => EchoConfig(nLevel: 5), throwsArgumentError);
-      expect(() => EchoConfig(rounds: 12), throwsArgumentError);
+      expect(() => EchoConfig(rounds: 10), throwsArgumentError);
+      expect(() => EchoConfig(rounds: 15), throwsArgumentError);
       expect(() => EchoConfig(rounds: 30), throwsArgumentError);
       expect(
         () => EchoConfig(stimulusDuration: Duration.zero),
@@ -113,7 +111,7 @@ void main() {
 
     test('exposes unmodifiable positions list', () {
       final sequence = EchoSequenceGenerator.generate(
-        config: EchoConfig(nLevel: 2, rounds: 10),
+        config: EchoConfig(nLevel: 2),
         random: Random(7),
       );
 
@@ -121,7 +119,7 @@ void main() {
     });
 
     test('validates EchoSequence length, cell range, and isMatchAt bounds', () {
-      final config = EchoConfig(nLevel: 2, rounds: 10);
+      final config = EchoConfig(nLevel: 2);
 
       expect(
         () => EchoSequence(config: config, positions: const [0, 1, 2]),
@@ -130,14 +128,14 @@ void main() {
       expect(
         () => EchoSequence(
           config: config,
-          positions: const [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1],
+          positions: List<int>.generate(22, (i) => i == 9 ? 9 : i % 9),
         ),
         throwsRangeError,
       );
       expect(
         () => EchoSequence(
           config: config,
-          positions: const [-1, 1, 2, 3, 4, 5, 6, 7, 8, 0, 1, 2],
+          positions: List<int>.generate(22, (i) => i == 0 ? -1 : i % 9),
         ),
         throwsRangeError,
       );

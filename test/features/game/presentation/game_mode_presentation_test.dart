@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:focus_grid/core/theme/game_accent_palette.dart';
 import 'package:focus_grid/features/game/domain/game_mode.dart';
 import 'package:focus_grid/features/game/presentation/game_mode_presentation.dart';
 
@@ -11,10 +12,15 @@ void main() {
       final echo = GameModePresentation.forMode(GameMode.echo);
 
       expect(GameModePresentation.all.length, GameMode.values.length);
-      expect(schulte.accentColor.toARGB32(), 0xFFF5C400);
-      expect(switchMode.accentColor.toARGB32(), 0xFF60A3FB);
+      expect(schulte.accentColor.toARGB32(), 0xFFF48C37);
+      expect(switchMode.accentColor.toARGB32(), 0xFF569CD6);
       expect(ghost.accentColor.toARGB32(), 0xFFC882F0);
-      expect(echo.accentColor.toARGB32(), 0xFFFF5A5F);
+      expect(echo.accentColor.toARGB32(), 0xFFF6C324);
+
+      // Reserved Retro Bauhaus accents for upcoming mini-games.
+      expect(GameAccentPalette.impulse.toARGB32(), 0xFFF26D63);
+      expect(GameAccentPalette.pattern.toARGB32(), 0xFF7EC492);
+      expect(GameAccentPalette.track.toARGB32(), 0xFFE6D5B8);
 
       expect(schulte.titleFor(3), 'Min Up');
       expect(schulte.titleFor(5), 'Min Up');
@@ -39,6 +45,10 @@ void main() {
       expect(
         switchMode.descriptionFor(6),
         'Take turns: blue 1\u2060–\u206018, white\u00A018\u2060–\u20601.',
+      );
+      expect(
+        switchMode.descriptionFor(8),
+        'Take turns: blue 1\u2060–\u206032, white\u00A032\u2060–\u20601.',
       );
 
       expect(ghost.subtitle, 'Ghost · Working Memory');

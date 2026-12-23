@@ -3,20 +3,40 @@ import 'dart:math';
 /// Supported FocusGrid mini-game modes.
 enum GameMode {
   /// Classic Schulte table: tap numbers 1 to N² in ascending order.
-  schulte(storageId: 'schulte', bestTimeKeyPrefix: '', label: 'Schulte'),
+  schulte(
+    storageId: 'schulte',
+    bestTimeKeyPrefix: '',
+    label: 'Schulte',
+    supportedGridSizes: [4, 5, 6],
+    defaultGridSize: 4,
+  ),
 
   /// Gorbov–Schulte variant: alternate blue ascending and white descending.
   switchGrid(
     storageId: 'switch_grid',
     bestTimeKeyPrefix: 'switch_grid',
     label: 'Switch',
+    supportedGridSizes: [4, 6, 8],
+    defaultGridSize: 4,
   ),
 
   /// Working-memory variant: tap 1..K in order; numbers vanish after tapping 1.
-  ghost(storageId: 'ghost', bestTimeKeyPrefix: 'ghost', label: 'Ghost'),
+  ghost(
+    storageId: 'ghost',
+    bestTimeKeyPrefix: 'ghost',
+    label: 'Ghost',
+    supportedGridSizes: [4, 5, 6],
+    defaultGridSize: 4,
+  ),
 
   /// Spatial N-Back variant: fixed 3×3 grid with timed flashes and Match action.
-  echo(storageId: 'echo', bestTimeKeyPrefix: 'echo', label: 'Echo');
+  echo(
+    storageId: 'echo',
+    bestTimeKeyPrefix: 'echo',
+    label: 'Echo',
+    supportedGridSizes: [],
+    defaultGridSize: 3,
+  );
 
   final String storageId;
 
@@ -25,14 +45,49 @@ enum GameMode {
 
   final String label;
 
+  /// Ordered list of supported grid side lengths for timed board-size modes.
+  final List<int> supportedGridSizes;
+
+  /// Default grid side length used when no valid size is selected or stored.
+  final int defaultGridSize;
+
   const GameMode({
     required this.storageId,
     required this.bestTimeKeyPrefix,
     required this.label,
+    required this.supportedGridSizes,
+    required this.defaultGridSize,
   });
 
-  /// Whether this mode is a timed board-size race (`3×3`–`6×6`).
+  /// Whether this mode is a timed board-size race.
   bool get isTimedRace => this != GameMode.echo;
+
+  /// Resolves [candidate] to a grid side length supported by this mode.
+  ///
+  /// Keeps [candidate] if supported; otherwise falls back smoothly to the
+  /// nearest supported size (preferring the smaller size on ties, e.g. `5 -> 4`
+  /// for [switchGrid], `8 -> 6` for [schulte]/[ghost], legacy `3 -> 4`).
+  int resolveGridSize(int? candidate) {
+    if (supportedGridSizes.isEmpty) {
+      return defaultGridSize;
+    }
+    if (candidate == null) {
+      return defaultGridSize;
+    }
+    if (supportedGridSizes.contains(candidate)) {
+      return candidate;
+    }
+    var nearest = supportedGridSizes.first;
+    var bestDistance = (candidate - nearest).abs();
+    for (final size in supportedGridSizes.skip(1)) {
+      final distance = (candidate - size).abs();
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        nearest = size;
+      }
+    }
+    return nearest;
+  }
 
   /// Number of active target tiles in a round on a [side]×[side] board.
   ///

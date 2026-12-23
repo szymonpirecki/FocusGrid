@@ -9,7 +9,7 @@ import 'package:focus_grid/features/game/domain/echo_session.dart';
 void main() {
   group('EchoSession', () {
     test('ignores Match taps during warmup steps without penalty', () {
-      final config = EchoConfig(nLevel: 3, rounds: 10);
+      final config = EchoConfig(nLevel: 3);
       final sequence = EchoSequenceGenerator.generate(
         config: config,
         random: Random(11),
@@ -39,23 +39,42 @@ void main() {
     test(
       'classifies hit, miss, falseAlarm, and correctRejection accurately',
       () {
-        // N = 2, rounds = 10 -> total 12 steps.
+        // N = 2, rounds = 20 -> total 22 steps.
         // Warmup: [0, 1]
-        // Evaluated indices 2..11:
+        // Evaluated indices 2..21:
         //  2: 0 == pos[0](0) -> MATCH  (tap -> hit)
         //  3: 1 == pos[1](1) -> MATCH  (no tap -> miss)
         //  4: 2 != pos[2](0) -> NON    (tap -> falseAlarm)
         //  5: 3 != pos[3](1) -> NON    (no tap -> correctRejection)
         //  6: 2 == pos[4](2) -> MATCH  (tap -> hit)
-        //  7: 4 != pos[5](3) -> NON    (no tap -> correctRejection)
-        //  8: 5 != pos[6](2) -> NON    (no tap -> correctRejection)
-        //  9: 6 != pos[7](4) -> NON    (no tap -> correctRejection)
-        // 10: 7 != pos[8](5) -> NON    (no tap -> correctRejection)
-        // 11: 8 != pos[9](6) -> NON    (no tap -> correctRejection)
-        final config = EchoConfig(nLevel: 2, rounds: 10);
+        //  7..21: non-matches (no tap -> 15 correctRejections)
+        final config = EchoConfig(nLevel: 2);
         final sequence = EchoSequence(
           config: config,
-          positions: const [0, 1, 0, 1, 2, 3, 2, 4, 5, 6, 7, 8],
+          positions: const [
+            0,
+            1,
+            0,
+            1,
+            2,
+            3,
+            2,
+            4,
+            5,
+            6,
+            7,
+            8,
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            0,
+          ],
         );
         final completedAt = DateTime.utc(2026, 12, 23, 12, 0);
         final session = EchoSession(
@@ -110,11 +129,11 @@ void main() {
         final result = session.result;
         expect(result, isNotNull);
         expect(result!.nLevel, 2);
-        expect(result.rounds, 10);
+        expect(result.rounds, 20);
         expect(result.hits, 2);
         expect(result.misses, 1);
         expect(result.falseAlarms, 1);
-        expect(result.correctRejections, 6);
+        expect(result.correctRejections, 16);
         expect(result.totalTargets, 3);
         // 2 / (2 + 1 + 1) = 50%
         expect(result.accuracyPercent, 50);
@@ -123,14 +142,37 @@ void main() {
     );
 
     test('ignores duplicate taps within the same evaluated step', () {
-      // N = 2, rounds = 10 -> total 12 steps.
+      // N = 2, rounds = 20 -> total 22 steps.
       // Steps 0..1: [4, 1] (warmup)
       // Step 2: 4 (match)
       // Step 3: 5 (non-match)
-      final config = EchoConfig(nLevel: 2, rounds: 10);
+      final config = EchoConfig(nLevel: 2);
       final sequence = EchoSequence(
         config: config,
-        positions: const [4, 1, 4, 5, 6, 7, 8, 0, 1, 2, 3, 4],
+        positions: const [
+          4,
+          1,
+          4,
+          5,
+          6,
+          7,
+          8,
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+        ],
       );
       final session = EchoSession(sequence: sequence);
 
@@ -160,13 +202,13 @@ void main() {
     test('EchoSession.create builds a deterministic session from config', () {
       final completedAt = DateTime.utc(2026, 12, 23, 18, 30);
       final session = EchoSession.create(
-        config: EchoConfig(nLevel: 2, rounds: 10),
+        config: EchoConfig(nLevel: 2),
         random: Random(123),
         wallClock: () => completedAt,
       );
 
-      expect(session.config, EchoConfig(nLevel: 2, rounds: 10));
-      expect(session.sequence.length, 12);
+      expect(session.config, EchoConfig(nLevel: 2));
+      expect(session.sequence.length, 22);
       while (!session.isFinished) {
         session.advanceStep();
       }

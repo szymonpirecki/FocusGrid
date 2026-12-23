@@ -3,7 +3,9 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:focus_grid/features/game/domain/board.dart';
 import 'package:focus_grid/features/game/domain/game_mode.dart';
+import 'package:focus_grid/features/game/domain/game_session.dart';
 import 'package:focus_grid/features/game/domain/grid_tile_item.dart';
+import 'package:focus_grid/features/game/domain/tap_result.dart';
 
 void main() {
   group('Board', () {
@@ -96,7 +98,7 @@ void main() {
         ]);
       });
 
-      for (final side in Board.standardSides) {
+      for (final side in GameMode.switchGrid.supportedGridSizes) {
         test('generates valid alternating sequence for ${side}x$side', () {
           final total = side * side;
           final ascCount = (total + 1) ~/ 2;
@@ -167,10 +169,64 @@ void main() {
           throwsArgumentError,
         );
       });
+      test('8x8 switchGrid has 64 steps (blue 1..32, white 32..1) and rejects wrong color', () {
+        final board = Board(
+          side: 8,
+          mode: GameMode.switchGrid,
+          random: Random(7),
+        );
+        final sequence = board.sequence;
+
+        expect(board.size, 64);
+        expect(sequence.length, 64);
+        expect(
+          sequence.first,
+          const GridTileItem(
+            stepIndex: 0,
+            value: 1,
+            series: TileSeries.primary,
+          ),
+        );
+        expect(
+          sequence[1],
+          const GridTileItem(
+            stepIndex: 1,
+            value: 32,
+            series: TileSeries.secondary,
+          ),
+        );
+        expect(
+          sequence[62],
+          const GridTileItem(
+            stepIndex: 62,
+            value: 32,
+            series: TileSeries.primary,
+          ),
+        );
+        expect(
+          sequence.last,
+          const GridTileItem(
+            stepIndex: 63,
+            value: 1,
+            series: TileSeries.secondary,
+          ),
+        );
+
+        // Session expects blue 1 first; tapping white 1 must be a miss.
+        final session = GameSession(
+          board: board,
+          elapsedClock: () => Duration.zero,
+        );
+        final whiteOne = sequence.last;
+        expect(whiteOne.value, 1);
+        expect(whiteOne.series, TileSeries.secondary);
+        expect(session.tapTile(whiteOne), TapResult.miss);
+        expect(session.isLocked, isTrue);
+      });
     });
 
     group('GameMode', () {
-      for (final side in Board.standardSides) {
+      for (final side in const [4, 5, 6]) {
         test(
           'assignRandomSlots picks unique non-adjacent indices (Manhattan >= 2) for ${side}x$side',
           () {
@@ -236,17 +292,48 @@ void main() {
         expect(GameMode.ghost.bestTimeKeyPrefix, 'ghost');
       });
 
+      test('exposes per-mode supportedGridSizes and resolves fallback sizes safely', () {
+        expect(GameMode.schulte.supportedGridSizes, const [4, 5, 6]);
+        expect(GameMode.switchGrid.supportedGridSizes, const [4, 6, 8]);
+        expect(GameMode.ghost.supportedGridSizes, const [4, 5, 6]);
+        expect(GameMode.echo.supportedGridSizes, isEmpty);
+
+        expect(GameMode.schulte.defaultGridSize, 4);
+        expect(GameMode.switchGrid.defaultGridSize, 4);
+        expect(GameMode.ghost.defaultGridSize, 4);
+
+        // Shared sizes are preserved.
+        expect(GameMode.switchGrid.resolveGridSize(4), 4);
+        expect(GameMode.switchGrid.resolveGridSize(6), 6);
+        expect(GameMode.schulte.resolveGridSize(4), 4);
+        expect(GameMode.schulte.resolveGridSize(6), 6);
+
+        // Unsupported sizes fall back smoothly to nearest supported size.
+        expect(GameMode.switchGrid.resolveGridSize(5), 4);
+        expect(GameMode.schulte.resolveGridSize(8), 6);
+        expect(GameMode.ghost.resolveGridSize(8), 6);
+
+        // Legacy persisted 3x3 falls back safely to 4x4.
+        expect(GameMode.schulte.resolveGridSize(3), 4);
+        expect(GameMode.switchGrid.resolveGridSize(3), 4);
+        expect(GameMode.ghost.resolveGridSize(3), 4);
+        expect(GameMode.schulte.resolveGridSize(null), 4);
+      });
+
       test(
-        'computes expected targetCountForSide across all standard sizes',
+        'computes expected targetCountForSide across all supported sizes',
         () {
-          expect(GameMode.ghost.targetCountForSide(3), 5);
           expect(GameMode.ghost.targetCountForSide(4), 7);
           expect(GameMode.ghost.targetCountForSide(5), 9);
           expect(GameMode.ghost.targetCountForSide(6), 11);
 
-          for (final side in Board.standardSides) {
+          for (final side in GameMode.schulte.supportedGridSizes) {
             expect(GameMode.schulte.targetCountForSide(side), side * side);
+          }
+          for (final side in GameMode.switchGrid.supportedGridSizes) {
             expect(GameMode.switchGrid.targetCountForSide(side), side * side);
+          }
+          for (final side in GameMode.ghost.supportedGridSizes) {
             expect(GameMode.ghost.targetCountForSide(side), 2 * side - 1);
           }
         },
@@ -254,7 +341,7 @@ void main() {
     });
 
     group('GameMode.ghost board', () {
-      for (final side in Board.standardSides) {
+      for (final side in GameMode.ghost.supportedGridSizes) {
         test(
           'generates K = 2N - 1 active tiles (1..K) and N^2 - K empty cells for ${side}x$side',
           () {

@@ -1,6 +1,6 @@
 /// Visual series of a board tile.
 ///
-/// In [GameMode.switchGrid], [primary] maps to blue ascending tiles (`#60A3FB`)
+/// In [GameMode.switchGrid], [primary] maps to blue ascending tiles (`#569CD6`)
 /// and [secondary] maps to white descending tiles (`#FFFFFF`).
 enum TileSeries { primary, secondary }
 

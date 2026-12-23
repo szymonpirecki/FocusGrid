@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'game_accent_palette.dart';
+
 /// Semantic color tokens for FocusGrid ("Terminal Wayfinding" visual system).
 ///
 /// Uses a matte night-terminal departure board palette (`#111111` ground,
-/// `#1E1E1E` tiles) paired with Schiphol-inspired signal yellow (`#F5C400`)
-/// headers, accents, and indicators.
+/// `#1E1E1E` tiles) paired with the Retro Bauhaus accent palette
+/// (defaulting to Bauhaus Orange `#F48C37` for Schulte).
 @immutable
 final class FocusGridPalette extends ThemeExtension<FocusGridPalette> {
   final Color ground;
@@ -61,9 +63,9 @@ final class FocusGridPalette extends ThemeExtension<FocusGridPalette> {
 
   static const FocusGridPalette dark = FocusGridPalette(
     ground: Color(0xFF111111),
-    headerBg: Color(0xFFF5C400),
+    headerBg: GameAccentPalette.schulte,
     headerInk: Color(0xFF0B0B0B),
-    headerMuted: Color(0xFF3F3500),
+    headerMuted: Color(0xFF422106),
     headerAccent: Color(0xFF0B0B0B),
     card: Color(0xFF1E1E1E),
     cardFound: Color(0xFF161616),
@@ -73,9 +75,9 @@ final class FocusGridPalette extends ThemeExtension<FocusGridPalette> {
     ink: Color(0xFFFFFFFF),
     inkMuted: Color(0xFFA3A3A3),
     inkFound: Color(0xFF4A4A4A),
-    badgeBg: Color(0xFFF5C400),
+    badgeBg: GameAccentPalette.schulte,
     badgeInk: Color(0xFF0B0B0B),
-    accent: Color(0xFFF5C400),
+    accent: GameAccentPalette.schulte,
     onAccent: Color(0xFF0B0B0B),
     error: Color(0xFFFF3B30),
     errorGlow: Color(0xCCFF3B30),
@@ -177,7 +179,7 @@ abstract final class AppTheme {
   static ThemeData _buildTheme(Brightness brightness, FocusGridPalette p) {
     final colorScheme =
         ColorScheme.fromSeed(
-          seedColor: const Color(0xFFF5C400),
+          seedColor: GameAccentPalette.schulte,
           brightness: brightness,
         ).copyWith(
           primary: p.accent,

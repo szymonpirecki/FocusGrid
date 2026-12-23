@@ -62,7 +62,7 @@ void main() {
     'HomeScreen shows stored best time and opens PlayScreen in ready state',
     (tester) async {
       final repo = InMemoryBestTimesRepository({
-        3: const Duration(seconds: 8, milliseconds: 200),
+        5: const Duration(seconds: 8, milliseconds: 200),
       });
 
       final feedback = GameFeedbackController();
@@ -84,7 +84,7 @@ void main() {
         FocusGridPalette.dark.ground,
       );
 
-      await tester.tap(find.text('3×3'));
+      await tester.tap(find.text('5×5'));
       await tester.pumpAndSettle();
       expect(find.text('Best time: 00:08:20'), findsOneWidget);
       final filledTrophyBox = tester.widget<AnimatedContainer>(
@@ -112,7 +112,7 @@ void main() {
       );
       expect(find.text('START'), findsOneWidget);
       expect(find.byIcon(Icons.refresh_rounded), findsNothing);
-      expect(find.text('9'), findsNothing);
+      expect(find.text('25'), findsNothing);
 
       // After ready buffer, tapping reveals the board and reset button.
       await tester.pump(PlayScreen.readyTapBuffer);
@@ -126,7 +126,7 @@ void main() {
         tester.widget<Text>(find.byKey(const Key('target_number_value'))).data,
         '1',
       );
-      expect(find.text('9'), findsOneWidget);
+      expect(find.text('25'), findsOneWidget);
     },
   );
 
@@ -153,19 +153,15 @@ void main() {
       await tester.tap(find.byKey(Key('game_mode_tile_${mode.storageId}')));
       await tester.pumpAndSettle();
       if (mode.isTimedRace) {
-        for (final label in ['3×3', '4×4', '5×5', '6×6']) {
-          await tester.tap(find.text(label));
+        expect(find.text('3×3'), findsNothing);
+        for (final side in mode.supportedGridSizes) {
+          await tester.tap(find.text('$side×$side'));
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
         }
       } else {
         for (final level in [2, 3, 4]) {
           await tester.tap(find.byKey(Key('echo_level_$level')));
-          await tester.pumpAndSettle();
-          expect(tester.takeException(), isNull);
-        }
-        for (final rounds in [10, 15, 20]) {
-          await tester.tap(find.byKey(Key('echo_rounds_$rounds')));
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
         }
@@ -331,7 +327,9 @@ void main() {
       final decoration = box.decoration as BoxDecoration;
       expect(
         decoration.color,
-        i == 2 ? const Color(0xFFFFFFFF) : const Color(0xFFF5C400),
+        i == 2
+            ? const Color(0xFFFFFFFF)
+            : GameModePresentation.schulte.accentColor,
       );
     }
   });
@@ -340,9 +338,9 @@ void main() {
     'HomeScreen resizes NxN mode grid with board size, switches game via tile tap without reshuffling, and persists mode',
     (tester) async {
       final repo = InMemoryBestTimesRepository(
-        {3: const Duration(seconds: 7, milliseconds: 500)},
+        {4: const Duration(seconds: 7, milliseconds: 500)},
         {
-          (GameMode.switchGrid, 3): const Duration(
+          (GameMode.switchGrid, 4): const Duration(
             seconds: 11,
             milliseconds: 200,
           ),
@@ -377,26 +375,31 @@ void main() {
             .childCount!;
       }
 
-      // Default 5x5 grid has 25 cells.
-      expect(modeGridCellCount(), 25);
+      // Default 4x4 grid has 16 cells and Schulte exposes exactly 4x4, 5x5, 6x6.
+      expect(modeGridCellCount(), 16);
+      expect(find.text('4×4'), findsOneWidget);
+      expect(find.text('5×5'), findsOneWidget);
+      expect(find.text('6×6'), findsOneWidget);
+      expect(find.text('3×3'), findsNothing);
+      expect(find.text('8×8'), findsNothing);
 
       // Switching board size resizes the mini mode grid accordingly.
       await tester.tap(find.text('6×6'));
       await tester.pumpAndSettle();
       expect(modeGridCellCount(), 36);
 
-      await tester.tap(find.text('3×3'));
+      await tester.tap(find.text('4×4'));
       await tester.pumpAndSettle();
-      expect(modeGridCellCount(), 9);
+      expect(modeGridCellCount(), 16);
 
       expect(bannerColor(), GameModePresentation.schulte.accentColor);
       expect(find.text('Schulte Table · Visual Training'), findsOneWidget);
       expect(find.text('Min Up', findRichText: true), findsOneWidget);
-      expect(find.text('Tap 1\u2060–\u20609 in order.'), findsOneWidget);
+      expect(find.text('Tap 1\u2060–\u206016 in order.'), findsOneWidget);
       expect(find.text('Best time: 00:07:50'), findsOneWidget);
 
-      // Tap Switch tile -> position must stay fixed (no reshuffle on mode tap)
-      // and the hero title vertical position must not jump between 1-line and 2-line descriptions.
+      // Tap Switch tile -> position must stay fixed (no reshuffle on mode tap
+      // when 4x4 is shared) and the hero title vertical position must not jump.
       final schulteTitleTop = tester
           .getTopLeft(find.byKey(const Key('home_mode_title')))
           .dy;
@@ -415,6 +418,10 @@ void main() {
       );
       expect(await modeRepo.loadSelectedMode(), GameMode.switchGrid);
       expect(bannerColor(), GameModePresentation.switchGrid.accentColor);
+      expect(find.text('4×4'), findsOneWidget);
+      expect(find.text('6×6'), findsOneWidget);
+      expect(find.text('8×8'), findsOneWidget);
+      expect(find.text('5×5'), findsNothing);
 
       // Logo pictogram updates its 8 colored squares while keeping top-right white.
       for (var i = 0; i < 9; i++) {
@@ -449,30 +456,42 @@ void main() {
       expect(titleWidget.style?.color, FocusGridPalette.dark.ink);
       expect(
         find.text(
-          'Take turns: blue 1\u2060–\u20605, white\u00A04\u2060–\u20601.',
+          'Take turns: blue 1\u2060–\u20608, white\u00A08\u2060–\u20601.',
         ),
         findsOneWidget,
       );
       expect(find.text('Best time: 00:11:20'), findsOneWidget);
 
-      // Dynamic Switch description updates with board size (5x5 -> 1–13 / 12–1).
-      await tester.tap(find.text('5×5'));
+      // Selecting 8x8 keeps mini-grid preview capped at 6x6 (36 cells) for tap comfort,
+      // while updating Switch description to 1–32 / 32–1.
+      await tester.tap(find.text('8×8'));
       await tester.pumpAndSettle();
-      expect(modeGridCellCount(), 25);
-      expect(
-        find.text('Min Up · Max Down', findRichText: true),
-        findsOneWidget,
-      );
+      expect(modeGridCellCount(), 36);
       expect(
         find.text(
-          'Take turns: blue 1\u2060–\u206013, white\u00A012\u2060–\u20601.',
+          'Take turns: blue 1\u2060–\u206032, white\u00A032\u2060–\u20601.',
         ),
         findsOneWidget,
       );
 
-      // Switch back to 3x3 and launch PlayScreen.
-      await tester.tap(find.text('3×3'));
+      // Switching from Switch 8x8 to Schulte falls back smoothly to 6x6.
+      await tester.tap(find.byKey(const Key('game_mode_tile_schulte')));
       await tester.pumpAndSettle();
+      expect(find.text('Tap 1\u2060–\u206036 in order.'), findsOneWidget);
+
+      // Switching from Schulte 5x5 to Switch falls back smoothly to 4x4.
+      await tester.tap(find.text('5×5'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('game_mode_tile_switch_grid')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Take turns: blue 1\u2060–\u20608, white\u00A08\u2060–\u20601.',
+        ),
+        findsOneWidget,
+      );
+
+      // Launch PlayScreen on Switch 4x4.
       await tester.ensureVisible(find.text('Play'));
       await tester.tap(find.text('Play'));
       await tester.pumpAndSettle();
@@ -526,7 +545,7 @@ void main() {
       expect(titleWidget.style?.color, FocusGridPalette.dark.ink);
       expect(
         find.text(
-          'Take turns: blue 1\u2060–\u206013, white\u00A012\u2060–\u20601.',
+          'Take turns: blue 1\u2060–\u20608, white\u00A08\u2060–\u20601.',
         ),
         findsOneWidget,
       );
@@ -615,8 +634,8 @@ void main() {
     'HomeScreen switches to Ghost mode via mini-grid tile with plum theme, Memory Up copy, and separate record',
     (tester) async {
       final repo = InMemoryBestTimesRepository(
-        {3: const Duration(seconds: 7, milliseconds: 500)},
-        {(GameMode.ghost, 3): const Duration(seconds: 4, milliseconds: 200)},
+        {4: const Duration(seconds: 7, milliseconds: 500)},
+        {(GameMode.ghost, 4): const Duration(seconds: 4, milliseconds: 200)},
       );
       final modeRepo = _InMemoryGameModeRepository();
       final feedback = GameFeedbackController();
@@ -630,9 +649,6 @@ void main() {
           modeSlotRandom: Random(42),
         ),
       );
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('3×3'));
       await tester.pumpAndSettle();
 
       final ghostTileFinder = find.byKey(const Key('game_mode_tile_ghost'));
@@ -651,7 +667,7 @@ void main() {
       expect(find.text('Ghost · Working Memory'), findsOneWidget);
       expect(find.text('Memory Up', findRichText: true), findsOneWidget);
       expect(
-        find.text('Tap 1\u2060–\u20605 in order. Numbers vanish after 1.'),
+        find.text('Tap 1\u2060–\u20607 in order. Numbers vanish after 1.'),
         findsOneWidget,
       );
       expect(find.text('Best time: 00:04:20'), findsOneWidget);
@@ -669,14 +685,10 @@ void main() {
   );
 
   testWidgets(
-    'HomeScreen switches to Echo mode, updates N-Back and rounds selectors, shows per-(N, rounds) accuracy, and opens EchoPlayScreen',
+    'HomeScreen switches to Echo mode, updates steps-back selector, shows per-level accuracy, and opens EchoPlayScreen',
     (tester) async {
       final repo = InMemoryBestTimesRepository();
-      final echoRepo = InMemoryEchoStatsRepository({
-        (2, 20): 88,
-        (3, 10): 100,
-        (4, 15): 75,
-      });
+      final echoRepo = InMemoryEchoStatsRepository({(2, 20): 88, (4, 20): 75});
       final modeRepo = _InMemoryGameModeRepository();
       final feedback = GameFeedbackController();
       addTearDown(feedback.dispose);
@@ -718,14 +730,13 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('STEPS BACK'), findsOneWidget);
-      expect(find.text('ROUNDS'), findsOneWidget);
+      expect(find.text('ROUNDS'), findsNothing);
       expect(find.text('BOARD SIZE'), findsNothing);
       expect(find.byKey(const Key('echo_level_1')), findsNothing);
-      expect(find.byKey(const Key('echo_rounds_30')), findsNothing);
       expect(find.text('Best accuracy: 88%'), findsOneWidget);
       expect(await modeRepo.loadSelectedMode(), GameMode.echo);
 
-      // Select 3 steps back + 10 rounds -> 100% record
+      // Select 3 steps back -> no record yet
       await tester.tap(find.byKey(const Key('echo_level_3')));
       await tester.pumpAndSettle();
       expect(find.text('Match 3 Back', findRichText: true), findsOneWidget);
@@ -735,23 +746,18 @@ void main() {
       );
       expect(find.text('No record yet'), findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('echo_rounds_10')));
-      await tester.pumpAndSettle();
-      expect(find.text('Best accuracy: 100%'), findsOneWidget);
-
-      // Select 4 steps back + 15 rounds -> 75% record
+      // Select 4 steps back -> 75% record
       await tester.tap(find.byKey(const Key('echo_level_4')));
-      await tester.tap(find.byKey(const Key('echo_rounds_15')));
       await tester.pumpAndSettle();
       expect(find.text('Best accuracy: 75%'), findsOneWidget);
 
-      // Launching Play opens EchoPlayScreen with 4 BACK and 15 rounds in ready state
+      // Launching Play opens EchoPlayScreen with 4 BACK and fixed 20 rounds in ready state
       await tester.ensureVisible(find.text('Play'));
       await tester.tap(find.text('Play'));
       await tester.pumpAndSettle();
 
       expect(find.text('4 BACK'), findsOneWidget);
-      expect(find.text('00 / 15'), findsOneWidget);
+      expect(find.text('00 / 20'), findsOneWidget);
       expect(find.text('75%'), findsOneWidget);
       expect(find.text('START'), findsOneWidget);
 

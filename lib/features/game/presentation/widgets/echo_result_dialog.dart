@@ -136,7 +136,7 @@ class EchoResultDialog extends StatelessWidget {
               ),
               const SizedBox(height: 20),
               _EchoPlayAgainButton(
-                label: 'Play again (${result.nLevel} back · ${result.rounds})',
+                label: 'Play again (${result.nLevel} back)',
                 accentColor: accentColor,
                 onPressed: () => Navigator.of(context).pop(result.nLevel),
               ),

@@ -10,7 +10,6 @@ import '../../../core/utils/duration_formatter.dart';
 import '../../../core/utils/web_modal_backdrop.dart';
 import '../../stats/domain/best_times_repository.dart';
 import '../../stats/domain/echo_stats_repository.dart';
-import '../domain/board.dart';
 import '../domain/echo_config.dart';
 import '../domain/game_mode.dart';
 import '../domain/game_mode_repository.dart';
@@ -43,23 +42,26 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  static const int _maxPreviewGridSide = 6;
+
   GameMode _selectedMode = GameMode.schulte;
-  int _selectedSide = Board.defaultSide;
+  int _selectedSide = GameMode.schulte.defaultGridSize;
   int _selectedEchoLevel = EchoConfig.defaultLevel;
-  int _selectedEchoRounds = EchoConfig.defaultRounds;
   late Map<GameMode, int> _modeSlots;
   Map<(GameMode, int), Duration?> _bestTimes = const {};
-  Map<(int, int), int?> _echoBestAccuracies = const {};
+  Map<int, int?> _echoBestAccuracies = const {};
   int _loadGeneration = 0;
   int _echoLoadGeneration = 0;
   bool _isNavigating = false;
   bool _userChangedMode = false;
 
+  int get _previewGridSide => min(_selectedSide, _maxPreviewGridSide);
+
   @override
   void initState() {
     super.initState();
     _modeSlots = GameMode.assignRandomSlots(
-      boardSide: _selectedSide,
+      boardSide: _previewGridSide,
       random: widget.modeSlotRandom,
     );
     unawaited(_loadSelectedMode());
@@ -74,8 +76,19 @@ class _HomeScreenState extends State<HomeScreen> {
       final mode = await repository.loadSelectedMode();
       if (!mounted || _userChangedMode) return;
       if (mode != _selectedMode) {
+        final previousPreviewSide = _previewGridSide;
+        final nextSide = mode.isTimedRace
+            ? mode.resolveGridSize(_selectedSide)
+            : _selectedSide;
         setState(() {
           _selectedMode = mode;
+          _selectedSide = nextSide;
+          if (_previewGridSide != previousPreviewSide) {
+            _modeSlots = GameMode.assignRandomSlots(
+              boardSide: _previewGridSide,
+              random: widget.modeSlotRandom,
+            );
+          }
         });
       }
     } on Object {
@@ -88,7 +101,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final pairs = [
       for (final mode in GameMode.values)
         if (mode.isTimedRace)
-          for (final side in Board.standardSides) (mode, side),
+          for (final side in mode.supportedGridSizes) (mode, side),
     ];
     final entries = await Future.wait(
       pairs.map((pair) async {
@@ -114,27 +127,22 @@ class _HomeScreenState extends State<HomeScreen> {
     final repository = widget.echoStatsRepository;
     if (repository == null) return;
     final generation = ++_echoLoadGeneration;
-    final pairs = [
-      for (final level in EchoConfig.supportedLevels)
-        for (final rounds in EchoConfig.supportedRounds) (level, rounds),
-    ];
     final entries = await Future.wait(
-      pairs.map((pair) async {
-        final (level, rounds) = pair;
+      EchoConfig.supportedLevels.map((level) async {
         try {
           final best = await repository.getBestAccuracy(
             nLevel: level,
-            rounds: rounds,
+            rounds: EchoConfig.defaultRounds,
           );
-          return MapEntry<(int, int), int?>(pair, best);
+          return MapEntry<int, int?>(level, best);
         } on Object {
-          return MapEntry<(int, int), int?>(pair, null);
+          return MapEntry<int, int?>(level, null);
         }
       }),
     );
     if (!mounted || generation != _echoLoadGeneration) return;
     setState(() {
-      _echoBestAccuracies = Map<(int, int), int?>.fromEntries(entries);
+      _echoBestAccuracies = Map<int, int?>.fromEntries(entries);
     });
   }
 
@@ -149,7 +157,6 @@ class _HomeScreenState extends State<HomeScreen> {
           builder: (_) => isEcho
               ? EchoPlayScreen(
                   nLevel: _selectedEchoLevel,
-                  rounds: _selectedEchoRounds,
                   echoStatsRepository: widget.echoStatsRepository,
                   feedbackController: widget.feedbackController,
                 )
@@ -176,8 +183,19 @@ class _HomeScreenState extends State<HomeScreen> {
     if (mode == _selectedMode) return;
     _userChangedMode = true;
     widget.feedbackController?.onSizeSelected();
+    final previousPreviewSide = _previewGridSide;
+    final nextSide = mode.isTimedRace
+        ? mode.resolveGridSize(_selectedSide)
+        : _selectedSide;
     setState(() {
       _selectedMode = mode;
+      _selectedSide = nextSide;
+      if (_previewGridSide != previousPreviewSide) {
+        _modeSlots = GameMode.assignRandomSlots(
+          boardSide: _previewGridSide,
+          random: widget.modeSlotRandom,
+        );
+      }
     });
     final repository = widget.gameModeRepository;
     if (repository != null) {
@@ -188,12 +206,15 @@ class _HomeScreenState extends State<HomeScreen> {
   void _selectSide(int side) {
     if (side == _selectedSide) return;
     widget.feedbackController?.onSizeSelected();
+    final previousPreviewSide = _previewGridSide;
     setState(() {
       _selectedSide = side;
-      _modeSlots = GameMode.assignRandomSlots(
-        boardSide: side,
-        random: widget.modeSlotRandom,
-      );
+      if (_previewGridSide != previousPreviewSide) {
+        _modeSlots = GameMode.assignRandomSlots(
+          boardSide: _previewGridSide,
+          random: widget.modeSlotRandom,
+        );
+      }
     });
   }
 
@@ -202,14 +223,6 @@ class _HomeScreenState extends State<HomeScreen> {
     widget.feedbackController?.onSizeSelected();
     setState(() {
       _selectedEchoLevel = level;
-    });
-  }
-
-  void _selectEchoRounds(int rounds) {
-    if (rounds == _selectedEchoRounds) return;
-    widget.feedbackController?.onSizeSelected();
-    setState(() {
-      _selectedEchoRounds = rounds;
     });
   }
 
@@ -245,8 +258,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final screenHeight = MediaQuery.sizeOf(context).height;
     final headerVertPad = (screenHeight * 0.032).clamp(20.0, 30.0);
     final bestTime = _bestTimes[(_selectedMode, _selectedSide)];
-    final echoBestAccuracy =
-        _echoBestAccuracies[(_selectedEchoLevel, _selectedEchoRounds)];
+    final echoBestAccuracy = _echoBestAccuracies[_selectedEchoLevel];
     final isEchoMode = _selectedMode == GameMode.echo;
     final modeParam = isEchoMode ? _selectedEchoLevel : _selectedSide;
     final modeConfig = GameModePresentation.forMode(_selectedMode);
@@ -445,7 +457,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
                                             _GameModeGridSelector(
-                                              side: _selectedSide,
+                                              side: _previewGridSide,
                                               selectedMode: _selectedMode,
                                               modeSlots: _modeSlots,
                                               dimension: gridDimension,
@@ -491,7 +503,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                               color: palette.ink,
                                             ),
                                       ),
-                                      const SizedBox(height: 8),
+                                      const SizedBox(height: 10),
                                       Row(
                                         children: [
                                           for (
@@ -517,54 +529,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                                         .supportedLevels[i] ==
                                                     _selectedEchoLevel,
                                                 accentColor: accentColor,
-                                                verticalPadding: 11,
                                                 onTap: () => _selectEchoLevel(
                                                   EchoConfig.supportedLevels[i],
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ],
-                                      ),
-                                      const SizedBox(height: 10),
-                                      Text(
-                                        'ROUNDS',
-                                        style: theme.textTheme.labelSmall
-                                            ?.copyWith(
-                                              letterSpacing: 1.4,
-                                              fontWeight: FontWeight.w700,
-                                              color: palette.ink,
-                                            ),
-                                      ),
-                                      const SizedBox(height: 8),
-                                      Row(
-                                        children: [
-                                          for (
-                                            var i = 0;
-                                            i <
-                                                EchoConfig
-                                                    .supportedRounds
-                                                    .length;
-                                            i++
-                                          ) ...[
-                                            if (i > 0) const SizedBox(width: 8),
-                                            Expanded(
-                                              child: _OptionCard(
-                                                key: Key(
-                                                  'echo_rounds_${EchoConfig.supportedRounds[i]}',
-                                                ),
-                                                label:
-                                                    '${EchoConfig.supportedRounds[i]}',
-                                                semanticLabel:
-                                                    '${EchoConfig.supportedRounds[i]} rounds',
-                                                selected:
-                                                    EchoConfig
-                                                        .supportedRounds[i] ==
-                                                    _selectedEchoRounds,
-                                                accentColor: accentColor,
-                                                verticalPadding: 9,
-                                                onTap: () => _selectEchoRounds(
-                                                  EchoConfig.supportedRounds[i],
                                                 ),
                                               ),
                                             ),
@@ -586,19 +552,25 @@ class _HomeScreenState extends State<HomeScreen> {
                                         children: [
                                           for (
                                             var i = 0;
-                                            i < Board.standardSides.length;
+                                            i <
+                                                _selectedMode
+                                                    .supportedGridSizes
+                                                    .length;
                                             i++
                                           ) ...[
                                             if (i > 0) const SizedBox(width: 8),
                                             Expanded(
                                               child: _SizeCard(
-                                                side: Board.standardSides[i],
+                                                side: _selectedMode
+                                                    .supportedGridSizes[i],
                                                 selected:
-                                                    Board.standardSides[i] ==
+                                                    _selectedMode
+                                                        .supportedGridSizes[i] ==
                                                     _selectedSide,
                                                 accentColor: accentColor,
                                                 onTap: () => _selectSide(
-                                                  Board.standardSides[i],
+                                                  _selectedMode
+                                                      .supportedGridSizes[i],
                                                 ),
                                               ),
                                             ),
@@ -828,7 +800,6 @@ class _OptionCard extends StatelessWidget {
   final String semanticLabel;
   final bool selected;
   final Color accentColor;
-  final double verticalPadding;
   final VoidCallback onTap;
 
   const _OptionCard({
@@ -838,7 +809,6 @@ class _OptionCard extends StatelessWidget {
     required this.selected,
     required this.accentColor,
     required this.onTap,
-    this.verticalPadding = 14,
   });
 
   @override
@@ -871,10 +841,7 @@ class _OptionCard extends StatelessWidget {
             onTap: onTap,
             borderRadius: borderRadius,
             child: Padding(
-              padding: EdgeInsets.symmetric(
-                vertical: verticalPadding,
-                horizontal: 4,
-              ),
+              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
