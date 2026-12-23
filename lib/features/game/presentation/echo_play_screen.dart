@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -28,8 +29,8 @@ enum _EchoButtonFeedback { none, hit, falseAlarm }
 /// mechanics of [PlayScreen].
 class EchoPlayScreen extends StatefulWidget {
   static const Duration readyTapBuffer = Duration(milliseconds: 150);
-  static const Duration feedbackFlashDuration = Duration(milliseconds: 420);
-  static const Duration missedCueDuration = Duration(milliseconds: 480);
+  static const Duration missedCueDuration = Duration(milliseconds: 280);
+  static const Duration shakeDuration = Duration(milliseconds: 220);
 
   final int nLevel;
   final int rounds;
@@ -59,11 +60,15 @@ class EchoPlayScreen extends StatefulWidget {
 }
 
 class _EchoPlayScreenState extends State<EchoPlayScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   static const Color _hitFlashColor = Color(0xFF34D399);
+  static const Color _hitEdgeColor = Color(0xFF22996D);
+  static const Color _defaultEdgeColor = Color(0xFFC4960E);
+  static const Color _errorEdgeColor = Color(0xFFB8221A);
 
   final FocusNode _keyboardFocusNode = FocusNode();
   late final AnimationController _shakeController;
+  late final AnimationController _stepWindowController;
 
   late int _currentNLevel;
   late int _currentRounds;
@@ -73,7 +78,6 @@ class _EchoPlayScreenState extends State<EchoPlayScreen>
   Timer? _readyBufferTimer;
   Timer? _stimulusOffTimer;
   Timer? _stepTimer;
-  Timer? _feedbackClearTimer;
   Timer? _missedCueTimer;
 
   bool _canStartFromReady = false;
@@ -90,7 +94,11 @@ class _EchoPlayScreenState extends State<EchoPlayScreen>
     super.initState();
     _shakeController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 280),
+      duration: EchoPlayScreen.shakeDuration,
+    );
+    _stepWindowController = AnimationController(
+      vsync: this,
+      duration: widget.stimulusDuration + widget.interStimulusDuration,
     );
     _currentNLevel = widget.initialSequence?.config.nLevel ?? widget.nLevel;
     _currentRounds = widget.initialSequence?.config.rounds ?? widget.rounds;
@@ -102,6 +110,7 @@ class _EchoPlayScreenState extends State<EchoPlayScreen>
   void dispose() {
     _cancelAllTimers();
     _shakeController.dispose();
+    _stepWindowController.dispose();
     _keyboardFocusNode.dispose();
     setWebModalOpen(false);
     super.dispose();
@@ -116,8 +125,6 @@ class _EchoPlayScreenState extends State<EchoPlayScreen>
     _stimulusOffTimer = null;
     _stepTimer?.cancel();
     _stepTimer = null;
-    _feedbackClearTimer?.cancel();
-    _feedbackClearTimer = null;
     _missedCueTimer?.cancel();
     _missedCueTimer = null;
   }
@@ -127,6 +134,8 @@ class _EchoPlayScreenState extends State<EchoPlayScreen>
     _cancelAllTimers();
     _shakeController.stop();
     _shakeController.reset();
+    _stepWindowController.stop();
+    _stepWindowController.reset();
 
     void applyState() {
       if (nLevel != null) {
@@ -226,7 +235,16 @@ class _EchoPlayScreenState extends State<EchoPlayScreen>
 
     _stimulusOffTimer?.cancel();
     _stepTimer?.cancel();
-    _feedbackClearTimer?.cancel();
+    _shakeController.stop();
+    _shakeController.reset();
+
+    if (session.isWarmupStep) {
+      _stepWindowController.stop();
+      _stepWindowController.reset();
+    } else {
+      _stepWindowController.duration = session.config.stepDuration;
+      unawaited(_stepWindowController.forward(from: 0));
+    }
 
     setState(() {
       _isStimulusLit = true;
@@ -261,7 +279,7 @@ class _EchoPlayScreenState extends State<EchoPlayScreen>
       if (feedback != null) {
         feedback.onMiss();
       } else {
-        unawaited(HapticFeedback.heavyImpact());
+        unawaited(HapticFeedback.mediumImpact());
       }
       if (!session.isFinished) {
         _triggerMissedCue(generation);
@@ -269,8 +287,9 @@ class _EchoPlayScreenState extends State<EchoPlayScreen>
     }
 
     if (session.isFinished) {
-      _feedbackClearTimer?.cancel();
       _missedCueTimer?.cancel();
+      _stepWindowController.stop();
+      _stepWindowController.reset();
       setState(() {
         _isStimulusLit = false;
         _buttonFeedback = _EchoButtonFeedback.none;
@@ -303,44 +322,36 @@ class _EchoPlayScreenState extends State<EchoPlayScreen>
     final session = _session;
     if (session == null || !session.canSubmitMatch) return;
 
-    final generation = _sessionGeneration;
     final outcome = session.submitMatch();
     final feedback = widget.feedbackController;
 
     switch (outcome) {
       case EchoTapOutcome.hit:
+        _stepWindowController.stop();
         if (feedback != null) {
           feedback.onHit();
         } else {
           unawaited(HapticFeedback.lightImpact());
         }
-        _scheduleButtonFeedback(_EchoButtonFeedback.hit, generation);
+        setState(() {
+          _buttonFeedback = _EchoButtonFeedback.hit;
+        });
       case EchoTapOutcome.falseAlarm:
+        _stepWindowController.stop();
         if (feedback != null) {
           feedback.onMiss();
         } else {
-          unawaited(HapticFeedback.heavyImpact());
+          unawaited(HapticFeedback.mediumImpact());
         }
         if (!MediaQuery.disableAnimationsOf(context)) {
           unawaited(_shakeController.forward(from: 0));
         }
-        _scheduleButtonFeedback(_EchoButtonFeedback.falseAlarm, generation);
+        setState(() {
+          _buttonFeedback = _EchoButtonFeedback.falseAlarm;
+        });
       case EchoTapOutcome.ignored:
         break;
     }
-  }
-
-  void _scheduleButtonFeedback(_EchoButtonFeedback state, int generation) {
-    _feedbackClearTimer?.cancel();
-    setState(() {
-      _buttonFeedback = state;
-    });
-    _feedbackClearTimer = Timer(EchoPlayScreen.feedbackFlashDuration, () {
-      if (!mounted || generation != _sessionGeneration) return;
-      setState(() {
-        _buttonFeedback = _EchoButtonFeedback.none;
-      });
-    });
   }
 
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
@@ -442,27 +453,31 @@ class _EchoPlayScreenState extends State<EchoPlayScreen>
         ? session?.currentPosition
         : null;
     final isWarmup = session?.isWarmupStep ?? false;
+    final warmupStepNumber = isWarmup
+        ? (session?.currentStepIndex ?? 0) + 1
+        : 0;
     final canSubmitMatch = session?.canSubmitMatch ?? false;
 
     final playArea = LayoutBuilder(
       builder: (context, constraints) {
         final startFontSize = (constraints.maxWidth * 0.12).clamp(40.0, 56.0);
 
-        final boardStack = Stack(
-          alignment: Alignment.center,
-          children: [
-            ImageFiltered(
-              enabled: isReady,
-              imageFilter: ImageFilter.blur(sigmaX: 13.0, sigmaY: 13.0),
-              child: _EchoBoardGrid(
-                activeCell: activeCell,
-                accentColor: accentColor,
-                showMissedBorder: _showMissedCue,
+        final boardStack = IgnorePointer(
+          ignoring: isReady,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              ImageFiltered(
+                enabled: isReady,
+                imageFilter: ImageFilter.blur(sigmaX: 13.0, sigmaY: 13.0),
+                child: _EchoBoardGrid(
+                  activeCell: activeCell,
+                  accentColor: accentColor,
+                  showMissedBorder: _showMissedCue,
+                ),
               ),
-            ),
-            if (isReady)
-              IgnorePointer(
-                child: ExcludeSemantics(
+              if (isReady)
+                ExcludeSemantics(
                   child: Text(
                     'START',
                     textAlign: TextAlign.center,
@@ -475,21 +490,21 @@ class _EchoPlayScreenState extends State<EchoPlayScreen>
                     ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         );
 
         final content = Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 520),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Flexible(child: Center(child: boardStack)),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
                   SizedBox(
                     height: 22,
                     child: Center(
@@ -516,7 +531,7 @@ class _EchoPlayScreenState extends State<EchoPlayScreen>
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: 1.4,
-                                color: accentColor,
+                                color: palette.error,
                               ),
                             )
                           : null,
@@ -535,14 +550,22 @@ class _EchoPlayScreenState extends State<EchoPlayScreen>
                         child: child,
                       );
                     },
-                    child: _EchoMatchButton(
+                    child: _EchoActionPad(
                       isReady: isReady,
                       isWarmup: isWarmup,
+                      warmupStepNumber: warmupStepNumber,
+                      nLevel: _currentNLevel,
                       canTap: canSubmitMatch,
                       feedback: _buttonFeedback,
+                      showMissedBorder: _showMissedCue,
+                      stepWindowAnimation: _stepWindowController,
                       accentColor: accentColor,
+                      defaultEdgeColor: _defaultEdgeColor,
                       hitColor: _hitFlashColor,
-                      onTap: _handleMatchTap,
+                      hitEdgeColor: _hitEdgeColor,
+                      errorEdgeColor: _errorEdgeColor,
+                      onStartFromReady: _tryStartFromReady,
+                      onEchoTap: _handleMatchTap,
                     ),
                   ),
                 ],
@@ -554,7 +577,6 @@ class _EchoPlayScreenState extends State<EchoPlayScreen>
         return Stack(
           fit: StackFit.expand,
           children: [
-            content,
             if (isReady)
               Positioned.fill(
                 child: Semantics(
@@ -568,6 +590,7 @@ class _EchoPlayScreenState extends State<EchoPlayScreen>
                   ),
                 ),
               ),
+            content,
           ],
         );
       },
@@ -906,9 +929,7 @@ class _EchoBoardGrid extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: showMissedBorder
-                ? accentColor.withValues(alpha: 0.75)
-                : Colors.transparent,
+            color: showMissedBorder ? palette.error : Colors.transparent,
             width: 2,
           ),
         ),
@@ -946,114 +967,258 @@ class _EchoBoardGrid extends StatelessWidget {
   }
 }
 
-class _EchoMatchButton extends StatelessWidget {
+class _EchoActionPad extends StatelessWidget {
+  static const double _padHeight = 96.0;
+  static const double _cornerRadius = 22.0;
+  static const double _edgeDepth = 5.0;
+  static const double _pressedOffset = 4.0;
+
   final bool isReady;
   final bool isWarmup;
+  final int warmupStepNumber;
+  final int nLevel;
   final bool canTap;
   final _EchoButtonFeedback feedback;
+  final bool showMissedBorder;
+  final Animation<double> stepWindowAnimation;
   final Color accentColor;
+  final Color defaultEdgeColor;
   final Color hitColor;
-  final VoidCallback onTap;
+  final Color hitEdgeColor;
+  final Color errorEdgeColor;
+  final VoidCallback onStartFromReady;
+  final VoidCallback onEchoTap;
 
-  const _EchoMatchButton({
+  const _EchoActionPad({
     required this.isReady,
     required this.isWarmup,
+    required this.warmupStepNumber,
+    required this.nLevel,
     required this.canTap,
     required this.feedback,
+    required this.showMissedBorder,
+    required this.stepWindowAnimation,
     required this.accentColor,
+    required this.defaultEdgeColor,
     required this.hitColor,
-    required this.onTap,
+    required this.hitEdgeColor,
+    required this.errorEdgeColor,
+    required this.onStartFromReady,
+    required this.onEchoTap,
   });
+
+  void _handlePointerDown(PointerDownEvent event, VoidCallback action) {
+    if (event.kind == PointerDeviceKind.mouse &&
+        event.buttons != kPrimaryButton) {
+      return;
+    }
+    action();
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final palette = FocusGridPalette.of(context);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final borderRadius = BorderRadius.circular(12);
+    final animDuration = reduceMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 90);
+    final radius = BorderRadius.circular(_cornerRadius);
 
-    final bool isInteractive = !isReady && canTap;
+    final bool isInteractive = isReady || canTap;
+    final VoidCallback? activeAction = isReady
+        ? onStartFromReady
+        : (canTap ? onEchoTap : null);
+    final bool isPressed =
+        !isReady &&
+        !isWarmup &&
+        (feedback == _EchoButtonFeedback.hit ||
+            feedback == _EchoButtonFeedback.falseAlarm);
+    final bool showTimerBar =
+        !isReady && !isWarmup && feedback == _EchoButtonFeedback.none;
 
-    final (
-      Color bgColor,
-      Color borderColor,
-      Color textColor,
-      String label,
-    ) = switch ((isReady, isWarmup, feedback)) {
-      (true, _, _) => (palette.card, palette.border, palette.inkMuted, 'ECHO'),
-      (false, true, _) => (
-        palette.card,
-        palette.border,
-        palette.inkMuted,
-        'MEMORIZE...',
-      ),
-      (false, false, _EchoButtonFeedback.hit) => (
-        hitColor,
-        hitColor,
-        palette.onAccent,
-        '✓  ECHO',
-      ),
-      (false, false, _EchoButtonFeedback.falseAlarm) => (
-        palette.cardFound,
-        palette.border,
-        palette.inkMuted,
-        '✕  WRONG',
-      ),
-      (false, false, _EchoButtonFeedback.none) => (
-        canTap ? accentColor : palette.card,
-        canTap ? accentColor : palette.border,
-        canTap ? palette.onAccent : palette.inkMuted,
-        'ECHO',
-      ),
-    };
-
-    final semanticLabel = switch ((isReady, isWarmup, feedback)) {
-      (false, true, _) => 'Memorize square position',
+    final String semanticLabel = switch ((isReady, isWarmup, feedback)) {
+      (true, _, _) => 'Start Echo round',
+      (false, true, _) => 'Watch step $warmupStepNumber of $nLevel',
       (false, false, _EchoButtonFeedback.hit) => 'Correct echo',
       (false, false, _EchoButtonFeedback.falseAlarm) => 'Wrong echo',
       _ => 'Echo',
     };
+
+    if (isWarmup && !isReady) {
+      return Semantics(
+        container: true,
+        button: true,
+        enabled: false,
+        excludeSemantics: true,
+        label: semanticLabel,
+        child: SizedBox(
+          height: _padHeight,
+          child: DecoratedBox(
+            key: const Key('echo_match_button'),
+            decoration: BoxDecoration(
+              color: palette.card,
+              borderRadius: radius,
+              border: Border.all(color: palette.border, width: 1.5),
+            ),
+            child: Center(
+              child: Text(
+                'WATCH · $warmupStepNumber/$nLevel',
+                maxLines: 1,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontSize: 18,
+                  height: 1.1,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.3,
+                  color: palette.inkMuted,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final (
+      Color surfaceColor,
+      Color edgeColor,
+      Color textColor,
+      String label,
+    ) = switch ((isReady, feedback)) {
+      (true, _) => (accentColor, defaultEdgeColor, palette.onAccent, 'ECHO'),
+      (false, _EchoButtonFeedback.hit) => (
+        hitColor,
+        hitEdgeColor,
+        palette.onAccent,
+        '✓  ECHO',
+      ),
+      (false, _EchoButtonFeedback.falseAlarm) => (
+        palette.error,
+        errorEdgeColor,
+        palette.ink,
+        '✕  WRONG',
+      ),
+      (false, _EchoButtonFeedback.none) => (
+        accentColor,
+        defaultEdgeColor,
+        palette.onAccent,
+        'ECHO',
+      ),
+    };
+
+    final double topOffset = isPressed ? _pressedOffset : 0.0;
+    final double bottomEdgeInset = isPressed
+        ? (_edgeDepth - _pressedOffset)
+        : _edgeDepth;
 
     return Semantics(
       container: true,
       button: true,
       enabled: isInteractive,
       excludeSemantics: true,
-      onTap: isInteractive ? onTap : null,
+      onTap: activeAction,
       label: semanticLabel,
-      child: AnimatedContainer(
-        key: const Key('echo_match_button'),
-        duration: reduceMotion
-            ? Duration.zero
-            : const Duration(milliseconds: 120),
-        curve: Curves.easeOut,
-        decoration: BoxDecoration(
-          color: bgColor,
-          borderRadius: borderRadius,
-          border: Border.all(color: borderColor, width: 2),
-        ),
-        child: Material(
-          color: Colors.transparent,
-          borderRadius: borderRadius,
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: isInteractive ? onTap : null,
-            borderRadius: borderRadius,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-              child: Center(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontSize: 18,
-                    height: 1.1,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.2,
-                    color: textColor,
+      child: MouseRegion(
+        cursor: isInteractive
+            ? SystemMouseCursors.click
+            : SystemMouseCursors.basic,
+        child: Listener(
+          behavior: HitTestBehavior.opaque,
+          onPointerDown: activeAction != null
+              ? (event) => _handlePointerDown(event, activeAction)
+              : null,
+          child: SizedBox(
+            key: const Key('echo_match_button'),
+            height: _padHeight,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                // 3D bottom ledge that compresses from 5 px to 1 px when pressed.
+                AnimatedPositioned(
+                  duration: animDuration,
+                  curve: Curves.easeOut,
+                  left: 0,
+                  right: 0,
+                  top: _edgeDepth,
+                  bottom: 0,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: edgeColor,
+                      borderRadius: radius,
+                    ),
                   ),
                 ),
-              ),
+                // Main tactile pad face.
+                AnimatedPositioned(
+                  duration: animDuration,
+                  curve: Curves.easeOut,
+                  left: 0,
+                  right: 0,
+                  top: topOffset,
+                  bottom: bottomEdgeInset,
+                  child: ClipRRect(
+                    borderRadius: radius,
+                    child: AnimatedContainer(
+                      key: const Key('echo_pad_surface'),
+                      duration: animDuration,
+                      curve: Curves.easeOut,
+                      decoration: BoxDecoration(
+                        color: surfaceColor,
+                        borderRadius: radius,
+                        border: showMissedBorder
+                            ? Border.all(color: palette.error, width: 2)
+                            : null,
+                      ),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          if (showTimerBar)
+                            Align(
+                              alignment: Alignment.topLeft,
+                              child: SizedBox(
+                                key: const Key('echo_step_window_bar'),
+                                height: 3,
+                                width: double.infinity,
+                                child: AnimatedBuilder(
+                                  animation: stepWindowAnimation,
+                                  builder: (context, _) {
+                                    final remaining =
+                                        (1.0 - stepWindowAnimation.value).clamp(
+                                          0.0,
+                                          1.0,
+                                        );
+                                    return FractionallySizedBox(
+                                      alignment: Alignment.centerLeft,
+                                      widthFactor: remaining,
+                                      heightFactor: 1.0,
+                                      child: const ColoredBox(
+                                        color: Color(0x550B0B0B),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                            ),
+                          Center(
+                            child: Text(
+                              label,
+                              maxLines: 1,
+                              style: theme.textTheme.titleLarge?.copyWith(
+                                fontSize: 23,
+                                height: 1.1,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 1.5,
+                                color: textColor,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),

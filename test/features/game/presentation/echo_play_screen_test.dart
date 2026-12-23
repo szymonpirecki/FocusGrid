@@ -132,26 +132,44 @@ void main() {
         );
         await tester.pump();
 
-        // Ready state checks
+        // Ready state checks: ECHO pad is already full yellow (#F6C324) at 96px height.
         expect(find.text('START'), findsOneWidget);
         expect(find.text('Tap anywhere'), findsOneWidget);
         expect(find.text('2 BACK'), findsOneWidget);
         expect(find.text('00 / 20'), findsOneWidget);
         expect(find.text('—'), findsOneWidget);
         expect(find.byIcon(Icons.refresh_rounded), findsNothing);
+        expect(find.text('ECHO'), findsOneWidget);
+        expect(find.bySemanticsLabel('Start Echo round'), findsOneWidget);
+        expect(
+          tester.getSize(find.byKey(const Key('echo_match_button'))).height,
+          96.0,
+        );
+        final readyPadSurface = tester.widget<AnimatedContainer>(
+          find.byKey(const Key('echo_pad_surface')),
+        );
+        expect(
+          (readyPadSurface.decoration! as BoxDecoration).color,
+          GameModePresentation.echo.accentColor,
+        );
 
         // Start after ready tap buffer
         await tester.pump(EchoPlayScreen.readyTapBuffer);
         await tester.tap(find.byKey(const Key('echo_ready_tap_overlay')));
         await tester.pump();
 
-        // Step 0 (warmup): cell 0 lit in #F6C324, button shows MEMORIZE...
-        expect(find.text('MEMORIZE...'), findsOneWidget);
+        // Step 0 (warmup): cell 0 lit in #F6C324, button shows WATCH · 1/2
+        expect(find.text('WATCH · 1/2'), findsOneWidget);
+        expect(find.bySemanticsLabel('Watch step 1 of 2'), findsOneWidget);
         expect(
-          find.bySemanticsLabel('Memorize square position'),
-          findsOneWidget,
+          tester.getSize(find.byKey(const Key('echo_match_button'))).height,
+          96.0,
         );
         expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
+        // Tapping during warmup is ignored and does not trigger false alarm.
+        await tester.tap(find.byKey(const Key('echo_match_button')));
+        await tester.pump();
+        expect(find.text('WATCH · 1/2'), findsOneWidget);
         final litCell0 = tester.widget<AnimatedContainer>(
           find.byKey(const Key('echo_cell_0')),
         );
@@ -172,18 +190,28 @@ void main() {
 
         // Finish warmup step 0 and warmup step 1
         await tester.pump(EchoConfig.defaultInterStimulusDuration);
-        expect(find.text('MEMORIZE...'), findsOneWidget);
+        expect(find.text('WATCH · 2/2'), findsOneWidget);
         await tester.pump(config.stepDuration);
 
-        // Step 2 (evaluated #1, match): ECHO is now active
+        // Step 2 (evaluated #1, match): ECHO pad & step timer bar are active
         expect(find.text('ECHO'), findsOneWidget);
         expect(find.bySemanticsLabel('Echo'), findsOneWidget);
+        expect(find.byKey(const Key('echo_step_window_bar')), findsOneWidget);
         await tester.tap(find.byKey(const Key('echo_match_button')));
         await tester.pump();
         expect(find.text('✓  ECHO'), findsOneWidget);
+        final hitSurface = tester.widget<AnimatedContainer>(
+          find.byKey(const Key('echo_pad_surface')),
+        );
+        expect(
+          (hitSurface.decoration! as BoxDecoration).color,
+          const Color(0xFF34D399),
+        );
         expect(sound.events, contains('tap:liquid_plop'));
         await tester.pump(config.stepDuration);
         expect(find.text('01 / 20'), findsOneWidget);
+        // Hit state resets cleanly on next step.
+        expect(find.text('ECHO'), findsOneWidget);
 
         // Step 3 (evaluated #2, match -> no tap -> miss)
         await tester.pump(config.stepDuration);
@@ -194,8 +222,17 @@ void main() {
         await tester.tap(find.byKey(const Key('echo_match_button')));
         await tester.pump();
         expect(find.text('✕  WRONG'), findsOneWidget);
+        final wrongSurface = tester.widget<AnimatedContainer>(
+          find.byKey(const Key('echo_pad_surface')),
+        );
+        expect(
+          (wrongSurface.decoration! as BoxDecoration).color,
+          FocusGridPalette.dark.error,
+        );
         await tester.pump(config.stepDuration);
         expect(find.text('03 / 20'), findsOneWidget);
+        // FalseAlarm state resets cleanly on next step.
+        expect(find.text('ECHO'), findsOneWidget);
 
         // Step 5 (evaluated #4, non-match -> correctRejection)
         await tester.pump(config.stepDuration);
@@ -420,7 +457,7 @@ void main() {
       await tester.pump(EchoPlayScreen.readyTapBuffer);
       await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
       await tester.pump();
-      expect(find.text('MEMORIZE...'), findsOneWidget);
+      expect(find.text('WATCH · 1/2'), findsOneWidget);
 
       // Advance past 2 warmup steps into step 2 (match).
       await tester.pump(config.stepDuration);
@@ -447,6 +484,124 @@ void main() {
       );
       expect(find.text('Hits: 1/1 · False taps: 0'), findsOneWidget);
       expect(find.byKey(const Key('echo_new_best_badge')), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'tapping ECHO pad on START screen starts the round without click-through and fits 375x667',
+    (tester) async {
+      tester.view.physicalSize = const Size(375, 667);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final config = EchoConfig(nLevel: 2);
+      final sequence = EchoSequence(
+        config: config,
+        positions: const [
+          0,
+          1,
+          0,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          0,
+          1,
+          2,
+        ],
+      );
+
+      await tester.pumpWidget(
+        wrapScreen(EchoPlayScreen(initialSequence: sequence)),
+      );
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      final padBottom = tester
+          .getBottomLeft(find.byKey(const Key('echo_match_button')))
+          .dy;
+      expect(padBottom, lessThanOrEqualTo(667 - 16));
+
+      await tester.pump(EchoPlayScreen.readyTapBuffer);
+      await tester.tap(find.byKey(const Key('echo_match_button')));
+      await tester.pump();
+
+      // Round starts cleanly into warmup step 1 with no false alarm or click-through.
+      expect(find.text('START'), findsNothing);
+      expect(find.text('WATCH · 1/2'), findsOneWidget);
+      expect(find.text('✕  WRONG'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'registers ECHO hit immediately on pointer down even when finger slides off pad before lifting',
+    (tester) async {
+      final config = EchoConfig(nLevel: 2);
+      final sequence = EchoSequence(
+        config: config,
+        positions: const [
+          0,
+          1,
+          0,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          0,
+          1,
+          2,
+        ],
+      );
+
+      await tester.pumpWidget(
+        wrapScreen(EchoPlayScreen(initialSequence: sequence)),
+      );
+      await tester.pump(EchoPlayScreen.readyTapBuffer);
+      await tester.tap(find.byKey(const Key('echo_match_button')));
+      await tester.pump();
+
+      // Advance past 2 warmup steps into step 2 (match).
+      await tester.pump(config.stepDuration);
+      await tester.pump(config.stepDuration);
+      expect(find.text('ECHO'), findsOneWidget);
+
+      // Start touch on pad, slide finger far outside, then lift.
+      final padCenter = tester.getCenter(
+        find.byKey(const Key('echo_match_button')),
+      );
+      final gesture = await tester.startGesture(padCenter);
+      await tester.pump();
+      expect(find.text('✓  ECHO'), findsOneWidget);
+
+      await gesture.moveBy(const Offset(0, -160));
+      await tester.pump();
+      await gesture.up();
+      await tester.pump();
+      expect(find.text('✓  ECHO'), findsOneWidget);
     },
   );
 }
